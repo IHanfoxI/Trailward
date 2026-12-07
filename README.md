@@ -1,47 +1,49 @@
-<img src="assets/Trailward-logo-dorado.png" alt="Brújula oscura con una flecha dorada, logo de Trailward" width="104">
+<img src="assets/Trailward-logo-dorado.png" alt="Trailward logo, a dark compass with a gold arrow" width="104">
 
 # Trailward
 
-Planifica rutas de misiones, sigue el próximo objetivo con una flecha o brújula y abre tu mochila por categorías con **B**.
+[Leer en español](README.es.md)
 
-**World of Warcraft Forever 1.60.1 · Interfaz en español · By Hanfox - DCC**
+Plan quest routes, follow your next objective with an arrow or compass, and open your categorized backpack with **B**.
 
-[Descargar la última versión](https://github.com/IHanfoxI/Trailward/releases/latest) · [Ficha en CurseForge](https://www.curseforge.com/wow/addons/trailward)
+**World of Warcraft Forever 1.60.1 · Spanish in-game interface**
 
-## Instalación
+[Download the latest release](https://github.com/IHanfoxI/Trailward/releases/latest) · [CurseForge project](https://www.curseforge.com/wow/addons/trailward)
 
-1. En [Releases](https://github.com/IHanfoxI/Trailward/releases/latest), descarga el archivo `Trailward-<versión>.zip` que aparece en **Assets**.
-2. Extrae la carpeta `MovimientoPorClic` en `World of Warcraft/_forever_/Interface/AddOns/`. El archivo `MovimientoPorClic.toc` debe quedar directamente dentro de esa carpeta.
-3. Cierra WoW por completo, vuelve a abrirlo y escribe `/trailward`.
+## Installation
 
-## Primeros pasos
+1. On the [latest release page](https://github.com/IHanfoxI/Trailward/releases/latest), download `Trailward-<version>.zip` under **Assets**.
+2. Extract the `MovimientoPorClic` folder into `World of Warcraft/_forever_/Interface/AddOns/`. The `MovimientoPorClic.toc` file should be directly inside that folder.
+3. Close WoW completely, reopen it, and type `/trailward`.
 
-| Quiero… | Dónde hacerlo |
+## Quick start
+
+| Task | Where to find it |
 | --- | --- |
-| Crear una ruta de misiones | Abre el mapa, pulsa **Ruta**, elige las misiones de tu zona y pulsa **Iniciar ruta**. También puedes usar `/trailward ruta`. |
-| Mover o redimensionar la flecha y la brújula | En `/trailward`, abre **Navegación**. Usa los deslizadores de tamaño o pulsa **Previsualizar y mover** para cambiar sus posiciones. |
-| Abrir la mochila por categorías | Escribe `/trailward mochila`. Para usar **B**, activa **Abrir la mochila por categorías con B** en la sección **Mochila**. |
-| Marcar un objeto como favorito | Haz **Alt + clic izquierdo** en el objeto desde la mochila de Trailward. |
+| Plan a quest route | Open the world map, click **Ruta**, select quests in your zone, and click **Iniciar ruta**. You can also type `/trailward ruta`. |
+| Move or resize the arrow and compass | Open `/trailward` and select **Navegación**. Use the size sliders or click **Previsualizar y mover** to reposition them. |
+| Open the categorized backpack | Type `/trailward mochila`. To use **B**, enable **Abrir la mochila por categorías con B** under **Mochila**. |
+| Favorite an item | **Alt + left-click** the item in Trailward's backpack. |
 
-## Funciones
+## Features
 
-### Navegación
+### Navigation
 
-- Ordena y numera las paradas de misión de tu zona en el mapa. La flecha muestra el progreso y avanza al completar el objetivo o entregar la misión, según el tipo de parada.
-- Usa una flecha ajustable, una brújula horizontal y una marca en el mundo cuando WoW proporciona un punto de seguimiento.
-- Consulta distancias en metros y kilómetros, con opción de usar yardas y millas.
+- Trailward orders the quest stops in your zone and numbers them on the map. The arrow shows quest progress and advances when you finish the objective or turn in the quest, depending on the stop.
+- Use a movable arrow, a horizontal compass, and a world marker when WoW provides a tracking point.
+- Distances are shown in meters and kilometers by default, with yards and miles available in settings.
 
-### Mochila
+### Inventory
 
-- Agrupa equipamiento, consumibles, objetos de misión, materiales, recetas y otros objetos. Filtra por nombre o categoría y guarda favoritos.
-- Activa el orden nativo de WoW al abrir la mochila o terminar de recoger botín. También puedes recibir un aviso cuando queden tres espacios libres o menos en las bolsas generales.
+- Browse gear, consumables, quest items, materials, recipes, and more. Filter by item name or category and save favorites.
+- Enable WoW's built-in bag sorting when you open the backpack or finish looting. An optional warning appears when your general bags have three or fewer free slots.
 
-### Movimiento y combate
+### Movement and combat
 
-- Activa el movimiento con clic derecho y el botín automático desde las opciones de Trailward.
-- Acepta y entrega misiones automáticamente al hablar con un personaje. Las entregas con costo y las elecciones de recompensa se resuelven manualmente. Mantén **Mayús** al iniciar el diálogo para gestionarlo tú.
-- Elige si las barras de vida y recurso de los enemigos se muestran siempre, solo en combate contigo o quedan desactivadas.
+- Enable right-click movement and auto-loot from Trailward's settings.
+- Optionally accept and turn in quests when talking to quest givers. Paid turn-ins and reward choices are handled manually. Hold **Shift** when starting a conversation to handle it yourself.
+- Set enemy health and resource bars to always show, show only when the enemy is in combat with you, or stay off.
 
-## Licencia
+## License
 
-Puedes descargar, instalar y usar Trailward gratis en WoW. **Hanfox - DCC** se reserva los demás derechos. [Consulta la licencia](LICENSE).
+You may download, install, and use Trailward free of charge in WoW. **Diego Calderón Carvajal** reserves all other rights. [Read the license](LICENSE).
