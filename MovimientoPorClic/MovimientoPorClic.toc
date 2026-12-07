@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Trailward
+## Author: Hanfox - DCC
+## Notes: Movimiento, botín, mochila y misiones para WoW Forever. Escribe /trailward.
+## Version: 0.7.1
+## SavedVariables: MovimientoPorClicDB
+## IconTexture: Interface\AddOns\MovimientoPorClic\Flecha
+
+MovimientoPorClic.lua
+BarrasEnemigas.lua
+Brujula.lua
+Misiones.lua
+Rutas.lua
+Mochila.lua
+Opciones.lua

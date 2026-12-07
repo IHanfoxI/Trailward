@@ -1,0 +1,407 @@
+local _, addon = ...
+local quest = CreateFrame("Frame")
+local selected, lastAction = {}, {}
+local editing, moving, arrived, marker, markerAnchor, pickedQuest, afterPreview
+
+local function RunOnce(event, key, action, ...)
+    local now = GetTime()
+    if lastAction[event] and lastAction[event].key == key and now - lastAction[event].time < 1 then return end
+    lastAction[event] = {key = key, time = now}
+    action(...)
+end
+
+local function HandleGossip(db)
+    if db.autoTurnIn then
+        for _, info in ipairs(C_GossipInfo.GetActiveQuests() or {}) do
+            if info.isComplete and info.questID > 0 then
+                RunOnce("active", info.questID, C_GossipInfo.SelectActiveQuest, info.questID)
+                return
+            end
+        end
+    end
+    if db.autoAccept then
+        for _, info in ipairs(C_GossipInfo.GetAvailableQuests() or {}) do
+            if info.questID > 0 and not info.repeatable and not info.isRepeatable then
+                RunOnce("available", info.questID, C_GossipInfo.SelectAvailableQuest, info.questID)
+                return
+            end
+        end
+    end
+end
+
+local function HasCost()
+    return (GetQuestMoneyToGet and (GetQuestMoneyToGet() or 0) > 0)
+        or (GetNumQuestCurrencies and (GetNumQuestCurrencies() or 0) > 0)
+end
+
+local function HandleGreeting(db)
+    if db.autoTurnIn then
+        for index = 1, GetNumActiveQuests() do
+            local title, complete = GetActiveTitle(index)
+            if complete then
+                RunOnce("greetingActive", title, SelectActiveQuest, index)
+                return
+            end
+        end
+    end
+    if db.autoAccept and GetNumAvailableQuests() > 0 then
+        RunOnce("greetingAvailable", GetAvailableTitle(1), SelectAvailableQuest, 1)
+    end
+end
+
+quest:RegisterEvent("GOSSIP_SHOW")
+quest:RegisterEvent("QUEST_GREETING")
+quest:RegisterEvent("QUEST_DETAIL")
+quest:RegisterEvent("QUEST_PROGRESS")
+quest:RegisterEvent("QUEST_COMPLETE")
+quest:SetScript("OnEvent", function(_, event)
+    local db = MovimientoPorClicDB
+    if not db or (not db.autoAccept and not db.autoTurnIn) or IsShiftKeyDown() then return end
+
+    if event == "GOSSIP_SHOW" then
+        HandleGossip(db)
+    elseif event == "QUEST_GREETING" then
+        HandleGreeting(db)
+    elseif event == "QUEST_DETAIL" and db.autoAccept and UnitExists("questnpc") then
+        RunOnce(event, GetQuestID(), AcceptQuest)
+    elseif event == "QUEST_PROGRESS" and db.autoTurnIn and IsQuestCompletable() and not HasCost() then
+        RunOnce(event, GetQuestID(), CompleteQuest)
+    elseif event == "QUEST_COMPLETE" and db.autoTurnIn and GetNumQuestChoices() == 0 and not HasCost() then
+        RunOnce(event, GetQuestID(), GetQuestReward, 1)
+    end
+end)
+
+local arrow = CreateFrame("Frame", nil, UIParent)
+arrow:SetSize(260, 83)
+arrow:SetPoint("TOP", UIParent, "TOP", 0, -52)
+arrow:EnableMouse(false)
+arrow:Hide()
+local pointer = arrow:CreateTexture(nil, "ARTWORK")
+pointer:SetTexture("Interface\\AddOns\\MovimientoPorClic\\Flecha")
+pointer:SetSize(54, 54)
+pointer:SetPoint("TOP")
+local label = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+label:SetPoint("TOP", pointer, "BOTTOM", 0, -1)
+label:SetWidth(260)
+label:SetWordWrap(false)
+label:SetTextColor(0.97, 0.88, 0.71)
+local progress = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+progress:SetPoint("TOP", label, "BOTTOM", 0, -3)
+progress:SetWidth(260)
+progress:SetWordWrap(false)
+progress:SetTextColor(1, 0.8, 0.43)
+
+local function QuestProgress(questID)
+    if not questID then return end
+    if C_QuestLog.ReadyForTurnIn(questID) then return "Lista para entregar" end
+    for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
+        if not objective.finished and objective.text and objective.text ~= "" then
+            return objective.text
+        end
+    end
+end
+
+local function OpenQuestMenu(self)
+    MenuUtil.CreateContextMenu(self, function(_, menu)
+        menu:CreateTitle("Seguir misión")
+        if addon.AddRouteControls then
+            local routeMenu = menu:CreateButton("Ruta de misiones")
+            routeMenu:SetScrollMode(370)
+            addon.AddRouteControls(routeMenu)
+            menu:CreateDivider()
+        end
+        local pin = C_Map.GetUserWaypoint()
+        if pin then
+            menu:CreateButton("Marca del mapa", function()
+                if addon.StopRoute then addon.StopRoute(false, true) end
+                pickedQuest = nil
+                C_SuperTrack.SetSuperTrackedUserWaypoint(true)
+                addon.RefreshArrow()
+            end)
+        end
+        local count = C_QuestLog.GetNumQuestLogEntries()
+        for index = 1, count do
+            local info = C_QuestLog.GetInfo(index)
+            if info and not info.isHeader and not info.isHidden and info.questID > 0 then
+                local questID = info.questID
+                menu:CreateButton(info.title, function()
+                    if addon.StopRoute then addon.StopRoute(false, true) end
+                    pickedQuest = questID
+                    C_SuperTrack.SetSuperTrackedQuestID(questID)
+                    addon.RefreshArrow()
+                end)
+            end
+        end
+        if count == 0 and not pin then menu:CreateTitle("Sin misiones en el registro") end
+    end)
+end
+
+local choose = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
+choose:SetSize(69, 21)
+choose:SetPoint("TOPLEFT", arrow, "TOP", 34, -16)
+choose:SetText("Misiones")
+choose:SetScript("OnClick", OpenQuestMenu)
+
+local function PublicNumber(value)
+    return type(value) == "number" and (not issecretvalue or not issecretvalue(value))
+end
+
+local function PickDestination(map, x, y)
+    local stop, index, total
+    if addon.GetRouteStop then stop, index, total = addon.GetRouteStop(map) end
+    if stop then
+        return stop.x, stop.y, ("Ruta %d/%d • %s"):format(index, total, stop.title), stop.questID
+    end
+    local pin = C_Map.GetUserWaypoint()
+    local tracked = C_SuperTrack.GetSuperTrackedQuestID()
+    if pickedQuest ~= tracked then pickedQuest = nil end
+    if pin and pin.uiMapID == map and not pickedQuest then
+        local px, py = pin.position:GetXY()
+        return px, py, "Marca del mapa"
+    end
+
+    local quests = C_QuestLog.GetQuestsOnMap(map) or {}
+    if tracked and tracked > 0 then
+        local qx, qy = C_QuestLog.GetNextWaypointForMap(tracked, map)
+        local title = C_QuestLog.GetTitleForQuestID(tracked) or "Misión seguida"
+        if qx and qy then return qx, qy, title, tracked end
+        for _, poi in ipairs(quests) do
+            if poi.questID == tracked then return poi.x, poi.y, title, tracked end
+        end
+        return
+    end
+
+    local nearest, distance
+    local width, height = C_Map.GetMapWorldSize(map)
+    width, height = width or 1, height or 1
+    for _, poi in ipairs(quests) do
+        if poi.questID and poi.questID > 0 and poi.x and poi.y then
+            local dx, dy = (poi.x - x) * width, (poi.y - y) * height
+            local squared = dx * dx + dy * dy
+            if not distance or squared < distance then nearest, distance = poi, squared end
+        end
+    end
+    if nearest then
+        return nearest.x, nearest.y, C_QuestLog.GetTitleForQuestID(nearest.questID) or "Misión cercana", nearest.questID
+    end
+end
+
+local function DrawWorldMarker(db, active)
+    local anchor
+    if db and db.questWorldMarker and active and not editing then
+        local tracksSelection = selected.questID and C_SuperTrack.GetSuperTrackedQuestID() == selected.questID
+            or not selected.questID and C_SuperTrack.IsSuperTrackingUserWaypoint()
+        if tracksSelection and C_Navigation.HasValidScreenPosition() and not C_Navigation.WasClampedToScreen() then
+            anchor = C_Navigation.GetFrame()
+        end
+    end
+    if not anchor then
+        if marker then marker:Hide() end
+        return
+    end
+    if not marker then
+        marker = CreateFrame("Frame", nil, UIParent)
+        marker:SetSize(35, 35)
+        marker:SetFrameStrata("LOW")
+        local icon = marker:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        icon:SetTexture("Interface\\AddOns\\MovimientoPorClic\\Flecha")
+        icon:SetVertexColor(1, 0.9, 0.62)
+        icon:SetRotation(math.pi)
+    end
+    if anchor ~= markerAnchor then
+        marker:ClearAllPoints()
+        marker:SetPoint("BOTTOM", anchor, "CENTER", 0, 3)
+        markerAnchor = anchor
+    end
+    marker:Show()
+end
+
+local nextSearch = 0
+local function FormatDistance(yards, imperial)
+    local distance = imperial and yards or yards * 0.9144
+    local perLargeUnit = imperial and 1760 or 1000
+    if distance < perLargeUnit - 0.5 then
+        return ("%d %s"):format(math.floor(distance + 0.5), imperial and "yd" or "m")
+    end
+    return ("%.1f %s"):format(distance / perLargeUnit, imperial and "mi" or "km"):gsub("%.", ",")
+end
+
+local function DrawNavigation()
+    local db = MovimientoPorClicDB
+    if editing then
+        DrawWorldMarker(db, false)
+        addon.DrawCompass(0, math.rad(-35))
+        pointer:SetShown(true)
+        pointer:SetRotation(math.rad(-35))
+        choose:Hide()
+        label:SetText("El medallón del Filo Ardiente  •  320 m")
+        progress:SetText("2/5 objetos recogidos")
+        arrow:Show()
+        return
+    end
+    local facing = GetPlayerFacing()
+    if not db or not (db.questArrow or db.questCompass or db.questWorldMarker) or not PublicNumber(facing) then
+        arrow:Hide()
+        addon.DrawCompass(nil)
+        DrawWorldMarker(db, false)
+        return
+    end
+    local map = C_Map.GetBestMapForUnit("player")
+    local position = map and C_Map.GetPlayerMapPosition(map, "player")
+    local questText, bearing
+    if position then
+        local x, y = position:GetXY()
+        if PublicNumber(x) and PublicNumber(y) then
+            local now = GetTime()
+            if now >= nextSearch or map ~= selected.map then
+                selected.x, selected.y, selected.title, selected.questID = PickDestination(map, x, y)
+                selected.progress = QuestProgress(selected.questID)
+                selected.map = map
+                nextSearch = now + 0.7
+            end
+            if selected.x and selected.y then
+                local width, height = C_Map.GetMapWorldSize(map)
+                local dx = (selected.x - x) * (width or 1)
+                local dy = (selected.y - y) * (height or 1)
+                local hasScale = width and height and width > 0 and height > 0
+                local distance = math.sqrt(dx * dx + dy * dy)
+                local here = distance < (hasScale and 6 or 0.003)
+                if db.questWorldMarker then
+                    local target = ("%d:%d:%.4f:%.4f"):format(map, selected.questID or 0, selected.x, selected.y)
+                    if here and arrived ~= target then
+                        UIErrorsFrame:AddMessage("Trailward • Llegaste al punto de misión", 1, 0.79, 0.4)
+                        arrived = target
+                    elseif distance >= (hasScale and 12 or 0.006) then
+                        arrived = nil
+                    end
+                end
+                if not here then bearing = math.atan2(-dx, -dy) - facing end
+                local suffix = here and "  •  Aquí"
+                    or (hasScale and "  •  " .. FormatDistance(distance, db.imperialDistance) or "")
+                questText = selected.title .. suffix
+            end
+        end
+    end
+    DrawWorldMarker(db, questText ~= nil)
+    if db.questCompass then
+        addon.DrawCompass(facing, bearing, not db.questArrow and questText or nil)
+    else
+        addon.DrawCompass(nil)
+    end
+    if not db.questArrow or not questText then arrow:Hide(); return end
+    pointer:SetShown(bearing ~= nil)
+    choose:Show()
+    if bearing ~= nil then pointer:SetRotation(bearing) end
+    label:SetText(questText)
+    progress:SetText(selected.progress or "")
+    arrow:Show()
+end
+
+local ticker, elapsed = CreateFrame("Frame"), 0
+ticker:SetScript("OnUpdate", function(_, delta)
+    local db = MovimientoPorClicDB
+    if editing or not db or not (db.questArrow or db.questCompass or db.questWorldMarker) then return end
+    elapsed = elapsed + delta
+    if elapsed < 0.1 then return end
+    elapsed = 0
+    DrawNavigation()
+end)
+
+local minSize, maxSize, stepSize, defaultSize = 60, 150, 5, 100
+addon.navigationSize = {minimum = minSize, maximum = maxSize, step = stepSize, default = defaultSize}
+
+function addon.ReadNavigationSize(key)
+    local saved = MovimientoPorClicDB and MovimientoPorClicDB[key]
+    local size = type(saved) == "number" and saved == saved and saved or defaultSize
+    return math.max(minSize, math.min(maxSize, math.floor(size / stepSize + 0.5) * stepSize))
+end
+
+function addon.ApplyNavigationSizes()
+    if moving then return end
+    local compass = addon.compassFrame
+    local arrowScale = addon.ReadNavigationSize("questArrowSize") / 100
+    local compassScale = addon.ReadNavigationSize("questCompassSize") / 100
+    arrow:SetScale(arrowScale)
+    compass:SetScale(compassScale)
+    compass:ClearAllPoints()
+    local db = MovimientoPorClicDB
+    local compassPosition = db and db.compassPosition
+    local arrowPosition = db and db.arrowPosition
+    if compassPosition then
+        compass:SetPoint("CENTER", UIParent, "CENTER", compassPosition.x / compassScale, compassPosition.y / compassScale)
+    else
+        compass:SetPoint("TOP", UIParent, "TOP", 0, -39 / compassScale)
+    end
+    arrow:ClearAllPoints()
+    if arrowPosition then
+        arrow:SetPoint("CENTER", UIParent, "CENTER", arrowPosition.x / arrowScale, arrowPosition.y / arrowScale)
+    elseif (editing or db and db.questCompass) and not compassPosition then
+        arrow:SetPoint("TOP", compass, "BOTTOM", 0, -6)
+    elseif editing or db and db.questCompass then
+        arrow:SetPoint("TOP", UIParent, "TOP", 0, -(39 + 48 * compassScale) / arrowScale - 6)
+    else
+        arrow:SetPoint("TOP", UIParent, "TOP", 0, -52 / arrowScale)
+    end
+end
+
+local function ConfigureDrag(frame, key)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self)
+        if editing then moving = self; self:StartMoving() end
+    end)
+    frame:SetScript("OnDragStop", function(self)
+        if moving ~= self then return end
+        self:StopMovingOrSizing()
+        moving = nil
+        local x, y = self:GetCenter()
+        local parentX, parentY = UIParent:GetCenter()
+        local factor = self:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        MovimientoPorClicDB[key] = {x = x * factor - parentX, y = y * factor - parentY}
+        addon.ApplyNavigationSizes()
+    end)
+end
+
+ConfigureDrag(arrow, "arrowPosition")
+ConfigureDrag(addon.compassFrame, "compassPosition")
+local done = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
+done:SetSize(62, 22)
+done:SetPoint("TOPLEFT", arrow, "TOP", 36, -16)
+done:SetText("Listo")
+done:Hide()
+
+function addon.ToggleNavigationPreview(onFinish)
+    editing = not editing
+    if editing and type(onFinish) == "function" then afterPreview = onFinish end
+    for _, frame in ipairs({arrow, addon.compassFrame}) do
+        frame:EnableMouse(editing)
+        frame:SetFrameStrata(editing and "DIALOG" or "MEDIUM")
+    end
+    done:SetShown(editing)
+    addon.RefreshArrow()
+    if not editing and afterPreview then
+        local callback = afterPreview
+        afterPreview = nil
+        callback()
+    end
+end
+done:SetScript("OnClick", addon.ToggleNavigationPreview)
+
+function addon.ResetNavigationPositions()
+    MovimientoPorClicDB.arrowPosition = nil
+    MovimientoPorClicDB.compassPosition = nil
+    addon.RefreshArrow()
+end
+
+function addon.RefreshArrow()
+    nextSearch = 0
+    addon.ApplyNavigationSizes()
+    DrawNavigation()
+end
+
+ticker:RegisterEvent("PLAYER_ENTERING_WORLD")
+ticker:RegisterEvent("SUPER_TRACKING_CHANGED")
+ticker:RegisterEvent("QUEST_LOG_UPDATE")
+ticker:SetScript("OnEvent", addon.RefreshArrow)
