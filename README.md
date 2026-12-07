@@ -41,3 +41,7 @@ Planifica rutas de misiones, sigue el próximo objetivo con una flecha o brújul
 - Activa el movimiento con clic derecho y el botín automático desde las opciones de Trailward.
 - Acepta y entrega misiones automáticamente al hablar con un personaje. Las entregas con costo y las elecciones de recompensa se resuelven manualmente. Mantén **Mayús** al iniciar el diálogo para gestionarlo tú.
 - Elige si las barras de vida y recurso de los enemigos se muestran siempre, solo en combate contigo o quedan desactivadas.
+
+## Licencia
+
+Puedes descargar, instalar y usar Trailward gratis en WoW. **Hanfox - DCC** se reserva los demás derechos. [Consulta la licencia](LICENSE).
