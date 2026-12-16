@@ -2,7 +2,7 @@
 ## Title: Trailward
 ## Author: Hanfox - DCC
 ## Notes: Movimiento, botín, mochila y misiones para WoW Forever. Escribe /trailward.
-## Version: 0.7.1
+## Version: 0.8.0
 ## SavedVariables: MovimientoPorClicDB
 ## IconTexture: Interface\AddOns\MovimientoPorClic\Flecha
 
