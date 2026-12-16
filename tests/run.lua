@@ -1,0 +1,485 @@
+local methods = {}
+local objects = {}
+local function new(kind, parent, template, name)
+    local object = setmetatable({kind = kind, parent = parent, template = template, shown = true, alpha = 1,
+        registered = {}, name = name, text = "", scroll = 0},
+        {__index = methods})
+    objects[#objects + 1] = object
+    return object
+end
+CreateFrame = function(kind, name, parent, template) return new(kind, parent, template, name) end
+UIParent = new("Frame")
+function methods:CreateTexture() return new("Texture", self) end
+function methods:CreateFontString() return new("FontString", self) end
+function methods:SetScript(event, callback) self[event] = callback end
+function methods:HookScript(event, callback)
+    local first = self[event]
+    self[event] = function(...)
+        if first then first(...) end
+        callback(...)
+    end
+end
+function methods:GetScript(event) return self[event] or function() end end
+function methods:RegisterEvent(event) self.registered[event] = true end
+function methods:UnregisterEvent(event) self.registered[event] = nil end
+function methods:Hide() self.shown = false end
+function methods:Show() self.shown = true end
+function methods:SetShown(value) self.shown = value end
+function methods:IsShown() return self.shown end
+function methods:IsForbidden() return false end
+function methods:SetAlpha(value) self.alpha = value end
+function methods:GetAlpha() return self.alpha end
+function methods:SetText(value) self.text = value end
+function methods:GetText() return self.text end
+function methods:SetFormattedText(format, ...) self.text = string.format(format, ...) end
+function methods:SetValue(value) self.value = value end
+function methods:SetMinMaxValues(_, max) self.max = max end
+function methods:SetStatusBarColor(...) self.color = {...} end
+function methods:GetFont() return "Example", 10 end
+function methods:SetupMenu(callback) self.menu = callback end
+function methods:SetChecked(value) self.checked = value end
+function methods:GetChecked() return self.checked end
+function methods:SetEnabled(value) self.enabled = value end
+function methods:Disable() self:SetEnabled(false) end
+function methods:GetCenter() return 0, 0 end
+function methods:GetEffectiveScale() return 1 end
+function methods:GetName() return self.name end
+function methods:GetHeight() return 800 end
+function methods:SetVerticalScroll(value) self.scroll = value end
+function methods:GetVerticalScroll() return self.scroll end
+function methods:SetBagID(value) self.bag = value end
+function methods:SetID(value) self.id = value end
+function methods:GetID() return self.id end
+function methods:SetHasItem(value) self.hasItem = value end
+function methods:HasItem() return self.hasItem end
+function methods:SetItemButtonTexture(value) self.icon = value end
+function methods:GenerateMenu() self.generated = true end
+for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetPoint", "SetAllPoints",
+    "ClearAllPoints", "SetColorTexture", "SetStatusBarTexture", "SetFont", "SetJustifyH",
+    "SetMaxLines", "SetTextColor", "SetTexture", "SetDefaultText", "SetValueStep", "SetObeyStepOnDrag",
+    "SetWordWrap", "SetRotation", "SetScale", "SetMovable", "SetClampedToScreen", "RegisterForDrag",
+    "EnableMouse", "SetFrameStrata", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",
+    "SetScrollChild", "SetAutoFocus", "SyncAppearanceWithHasItem", "SetReadable", "UpdateQuestItem",
+    "UpdateCooldown", "CheckUpdateTooltip", "AddMessage", "StopMovingOrSizing"}) do
+    methods[name] = function() end
+end
+
+local tokens = {
+    nameplate1 = {700, 1000, 50, 100, "MANA"},
+    player = {600, 1000, 35, 100, "ENERGY"},
+    party1 = {444, 888, 12, 100, "RAGE"},
+    party2 = {400, 800, 0, 0, nil},
+}
+local base = new("Frame", UIParent)
+base.UnitFrame = new("Frame", base)
+base.UnitFrame.name = base.UnitFrame:CreateFontString()
+base.UnitFrame.healthBar = new("StatusBar", base.UnitFrame)
+local native = base.UnitFrame.healthBar
+local CVars = {nameplateShowEnemies = "0", autoInteract = "1", autoLootDefault = "0"}
+local inRaid, engaged, lockedDown = false, false, false
+MovimientoPorClicDB = {}
+C_CVar = {
+    GetCVar = function(key) return CVars[key] end,
+    SetCVar = function(key, value) CVars[key] = value end,
+}
+C_NamePlate = {GetNamePlateForUnit = function(unit) if unit == "nameplate1" then return base end end}
+UnitCanAttack = function(_, unit) return unit == "nameplate1" end
+UnitNameplateShowsWidgetsOnly = function() return false end
+UnitAffectingCombat = function() return engaged end
+UnitThreatSituation = function() if engaged then return 0 end end
+InCombatLockdown = function() return lockedDown end
+UnitExists = function(unit) return tokens[unit] ~= nil end
+UnitIsUnit = function(unit, reference) return unit == reference or (unit == "raid2" and reference == "player") end
+UnitIsPlayer = function(unit) return unit ~= "nameplate1" end
+UnitHealth = function(unit) return tokens[unit][1] end
+UnitHealthMax = function(unit) return tokens[unit][2] end
+UnitPower = function(unit) return tokens[unit][3] end
+UnitPowerMax = function(unit) return tokens[unit][4] end
+UnitPowerType = function(unit) return 0, tokens[unit][5] end
+UnitName = function(unit) return unit end
+IsInRaid = function() return inRaid end
+UnitInRaid = function() return 2 end
+GetNumSubgroupMembers = function() return 2 end
+GetNumGroupMembers = function() return 40 end
+PowerBarColor = {ENERGY = {r = 1, g = 1, b = 0}, RAGE = {r = 1, g = 0, b = 0}}
+wipe = function(table) for key in pairs(table) do table[key] = nil end end
+
+local locale = "enUS"
+GetLocale = function() return locale end
+local root = "MovimientoPorClic/"
+local addon = {Say = function() end}
+for _, name in ipairs({"Idioma.lua", "BarrasEnemigas.lua"}) do
+    assert(loadfile(root .. name))("MovimientoPorClic", addon)
+end
+addon.InitializeLanguage()
+local driver = objects[#objects]
+driver:OnEvent("PLAYER_ENTERING_WORLD")
+assert(native.alpha == 1 and CVars.nameplateShowEnemies == "0")
+addon.BarsCommand("siempre")
+local enemy
+for _, frame in ipairs(objects) do if frame.parent == base and frame.health then enemy = frame end end
+assert(enemy.shown and native.alpha == 0 and CVars.nameplateShowEnemies == "1")
+assert(enemy.health.value == 700 and enemy.power.shown and enemy.power.value == 50)
+assert(not enemy.healthText.shown)
+for _, mode in ipairs({"numero", "porcentaje", "ambos", "off"}) do
+    MovimientoPorClicDB.enemyHealthText = mode
+    addon.RefreshBars()
+    local expected = ({numero = "700", porcentaje = "70%", ambos = "700  ·  70%"})[mode]
+    assert(enemy.healthText.shown == (expected ~= nil))
+    if expected then assert(enemy.healthText.text == expected) end
+end
+addon.BarsCommand("combate")
+assert(not enemy.shown)
+engaged = true
+driver:OnEvent("PLAYER_REGEN_DISABLED")
+assert(enemy.shown)
+driver:OnEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+assert(not enemy.shown and native.alpha == 1)
+addon.BarsCommand("off")
+assert(CVars.nameplateShowEnemies == "0")
+
+local function visibleRows()
+    local rows = {}
+    for _, frame in ipairs(objects) do
+        if frame.parent == UIParent and frame.health and frame.shown then rows[frame.name.text] = frame end
+    end
+    return rows
+end
+assert(not next(visibleRows()))
+MovimientoPorClicDB.barsGroup = true
+addon.RefreshBars()
+local rows = visibleRows()
+assert(rows.party1.power.shown and rows.party1.power.color[1] == 1)
+assert(not rows.party2.power.shown and not rows.player)
+assert(rows.party1.healthText.text == "444  ·  50%")
+MovimientoPorClicDB.barsPlayer = true
+MovimientoPorClicDB.barsGroupPower = false
+addon.RefreshBars()
+rows = visibleRows()
+assert(rows.player.power.shown and rows.player.power.color[2] == 1 and not rows.party1.power.shown)
+tokens.player[1], tokens.player[3], tokens.player[5] = 500, 17, "RAGE"
+driver:OnUpdate(0.25)
+assert(rows.player.health.value == 500 and rows.player.power.value == 17 and rows.player.power.color[2] == 0)
+inRaid = true
+for index = 1, 40 do tokens["raid" .. index] = tokens.party1 end
+driver:OnEvent("GROUP_ROSTER_UPDATE")
+rows = visibleRows()
+local count = 0
+for _ in pairs(rows) do count = count + 1 end
+assert(count == 40 and not rows.raid2 and rows.raid40 and not rows.party1 and rows.player)
+MovimientoPorClicDB.barsGroup = false
+MovimientoPorClicDB.barsPlayerPower = false
+addon.RefreshBars()
+rows = visibleRows()
+assert(rows.player and not rows.player.power.shown and not rows.raid40)
+MovimientoPorClicDB.barsPlayer = false
+addon.RefreshBars()
+assert(not next(visibleRows()))
+
+
+print("Enemy, party, raid, and player bars")
+
+local function fire(event, ...)
+    for _, frame in ipairs(objects) do
+        if frame.registered[event] then frame:OnEvent(event, ...) end
+    end
+end
+
+local function find(kind, text)
+    for _, frame in ipairs(objects) do
+        if frame.kind == kind and frame.text == text then return frame end
+    end
+end
+
+local function load(name)
+    assert(loadfile(root .. name .. ".lua"))("MovimientoPorClic", addon)
+end
+
+local tracked, pin, trackingPin = 10, nil, false
+local queued = {}
+C_Timer = {After = function(_, callback) queued[#queued + 1] = callback end}
+local function flushTimers()
+    local callbacks = queued
+    queued = {}
+    for _, callback in ipairs(callbacks) do callback() end
+end
+local map, width, height, now = 1, 0, 0, 10
+local points = {{questID = 10, x = 0.55, y = 0.20}, {questID = 12, x = 0.22, y = 0.20}}
+local questLog = {{isHeader = true}, {questID = 10, title = "Quest A"}, {questID = 12, title = "Quest B"}}
+local ready = {}
+local function point(x, y) return {GetXY = function() return x, y end} end
+C_Map = {
+    GetBestMapForUnit = function() return map end,
+    GetMapWorldSize = function() return width, height end,
+    GetPlayerMapPosition = function() return point(0.20, 0.20) end,
+    GetUserWaypoint = function() return pin end,
+}
+C_SuperTrack = {
+    GetSuperTrackedQuestID = function() return tracked end,
+    IsSuperTrackingUserWaypoint = function() return trackingPin end,
+    IsSuperTrackingAnything = function() return trackingPin or tracked > 0 end,
+    SetSuperTrackedQuestID = function(id) tracked, trackingPin = id, false end,
+    SetSuperTrackedUserWaypoint = function() tracked, trackingPin = 0, true end,
+    ClearAllSuperTracked = function() tracked, trackingPin = 0, false end,
+}
+C_QuestLog = {
+    GetQuestsOnMap = function() return points end,
+    GetNumQuestLogEntries = function() return #questLog end,
+    GetInfo = function(index) return questLog[index] end,
+    GetNextWaypoint = function() end,
+    GetNextWaypointForMap = function() end,
+    GetTitleForQuestID = function(id) return id == 10 and "Quest A" or "Quest B" end,
+    IsOnQuest = function(id) return id == 10 or id == 12 end,
+    ReadyForTurnIn = function(id) return ready[id] end,
+    GetQuestObjectives = function() return {} end,
+}
+GetPlayerFacing = function() return 0 end
+GetTime = function() return now end
+GetBindingAction = function() return "" end
+UIErrorsFrame = new("Frame")
+SlashCmdList = {}
+
+local lastMenu
+local function menu()
+    local rootMenu = {buttons = {}, titles = {}, radios = {}}
+    function rootMenu:CreateButton(title, callback)
+        self.buttons[title] = callback
+        return menu()
+    end
+    function rootMenu:CreateTitle(title) self.titles[title] = true end
+    function rootMenu:CreateCheckbox() end
+    function rootMenu:CreateDivider() end
+    function rootMenu:SetScrollMode() end
+    function rootMenu:CreateRadio(_, read, write, key) self.radios[key] = {read = read, write = write} end
+    return rootMenu
+end
+MenuUtil = {CreateContextMenu = function(_, generator)
+    lastMenu = menu()
+    generator(nil, lastMenu)
+end}
+Menu = {ModifyMenu = function() end}
+EventRegistry = {RegisterCallback = function() end}
+local categories, opened = {}, nil
+local function register(frame, label)
+    local category = {frame = frame, label = label, GetID = function(self) return self.label end}
+    categories[label] = category
+    return category
+end
+Settings = {
+    RegisterCanvasLayoutCategory = register,
+    RegisterAddOnCategory = function() end,
+    RegisterCanvasLayoutSubcategory = function(_, frame, label) return register(frame, label) end,
+    OpenToCategory = function(label) opened = label end,
+}
+
+Enum = {
+    BagIndex = {Keyring = -1, Characterbanktab = -2, Backpack = 0, Bag_4 = 4,
+        ReagentBag = 5, CharacterBankTab_1 = 6},
+    ItemClass = {Questitem = 12, Consumable = 0, Weapon = 2},
+    ItemQuality = {Poor = 0},
+}
+Constants = {InventoryConstants = {NumReagentBagSlots = 0}}
+UISpecialFrames = {}
+GameTooltip = {GetOwner = function() end, IsOwned = function() return false end}
+GetCursorInfo = function() end
+SpellIsTargeting = function() return false end
+local alt = false
+IsAltKeyDown = function() return alt end
+SetItemButtonQuality = function() end
+SetItemButtonCount = function() end
+SetItemButtonDesaturated = function() end
+C_Item = {GetItemInfoInstant = function() return nil, nil, nil, nil, nil, 0 end}
+local bagItems = {
+    [-2] = {{itemID = 11, itemName = "Bank item", iconFileID = 11}},
+    [-1] = {[32] = {itemID = 22, itemName = "Key", iconFileID = 22}},
+    [0] = {{itemID = 33, itemName = "Poción", iconFileID = 33}},
+    [5] = {{itemID = 50, itemName = "Unavailable reagent bag", iconFileID = 50}},
+    [6] = {{itemID = 55, itemName = "Bank bag item", iconFileID = 55}},
+}
+C_Container = {
+    GetContainerNumSlots = function(bag) return bag == -1 and 32 or (bagItems[bag] and 2 or 0) end,
+    GetContainerNumFreeSlots = function() return 0, 0 end,
+    GetContainerItemInfo = function(bag, slot) return bagItems[bag] and bagItems[bag][slot] end,
+    GetContainerItemQuestInfo = function() return {questID = 0} end,
+}
+local reloads = 0
+ReloadUI = function() reloads = reloads + 1 end
+
+for _, file in ipairs({"MovimientoPorClic", "Brujula", "Misiones", "Rutas", "Mochila", "Opciones"}) do load(file) end
+locale = "esMX"
+MovimientoPorClicDB = {initialized = true, bagFavorites = {[33] = true}}
+fire("ADDON_LOADED", "UnrelatedAddon")
+assert(next(categories) == nil)
+fire("ADDON_LOADED", "MovimientoPorClic")
+assert(addon.GetLanguage() == "es" and addon.GetLanguagePreference() == "auto")
+assert(find("Button", "Misiones") and find("FontString", "NO"))
+assert(categories["Barras de vida"] and categories["Navegación"] and categories["Mochila"])
+SlashCmdList.MOVIMIENTOPORCLIC("options")
+assert(opened == "Trailward")
+
+local function dropdownAt(index)
+    for _, frame in ipairs(objects) do
+        if frame.kind == "DropdownButton" then
+            index = index - 1
+            if index == 0 then return frame end
+        end
+    end
+end
+local languageMenu = menu()
+dropdownAt(1).menu(nil, languageMenu)
+assert(languageMenu.radios.auto.read("auto"))
+languageMenu.radios.en.write("en")
+assert(MovimientoPorClicDB.language == nil and reloads == 0)
+local apply = find("Button", "Aplicar y recargar interfaz")
+lockedDown = true
+fire("PLAYER_REGEN_DISABLED")
+assert(apply.enabled == false)
+apply:OnClick()
+assert(MovimientoPorClicDB.language == nil and reloads == 0)
+lockedDown = false
+fire("PLAYER_REGEN_ENABLED")
+assert(apply.enabled == true)
+apply:OnClick()
+assert(MovimientoPorClicDB.language == "en" and reloads == 1)
+assert(addon.GetLanguage() == "es")
+addon.InitializeLanguage()
+assert(addon.GetLanguage() == "en")
+MovimientoPorClicDB.language = "es"
+locale = "enUS"
+addon.InitializeLanguage()
+assert(addon.GetLanguage() == "es")
+MovimientoPorClicDB.language = "invalid"
+locale = "esES"
+addon.InitializeLanguage()
+assert(addon.GetLanguage() == "es")
+locale = "ptBR"
+addon.InitializeLanguage()
+assert(addon.GetLanguage() == "en")
+print("Locale, settings initialization, language apply, and command aliases")
+
+local barsPage = categories["Barras de vida"].frame
+barsPage:OnShow()
+local resourceOptions = {}
+local groupOption
+for _, frame in ipairs(objects) do
+    if frame.kind == "FontString" and frame.text == "Incluir barra de maná, energía u otro recurso" then
+        resourceOptions[#resourceOptions + 1] = frame.parent
+    elseif frame.kind == "FontString" and frame.text == "Mostrar sus barras de vida a la izquierda" then
+        groupOption = frame.parent
+    end
+end
+assert(#resourceOptions == 2 and not resourceOptions[1].enabled and not resourceOptions[2].enabled)
+groupOption:SetChecked(true)
+groupOption:OnClick()
+assert(resourceOptions[1].enabled and not resourceOptions[2].enabled)
+local healthMenu = menu()
+dropdownAt(3).menu(nil, healthMenu)
+healthMenu.radios.ambos.write("ambos")
+assert(healthMenu.radios.ambos.read("ambos") and MovimientoPorClicDB.enemyHealthText == "ambos")
+SlashCmdList.MOVIMIENTOPORCLIC("bars combat")
+assert(MovimientoPorClicDB.barras == "combate")
+SlashCmdList.MOVIMIENTOPORCLIC("barras off")
+assert(MovimientoPorClicDB.barras == "off")
+print("Health bar menu dependencies and legacy and English slash commands")
+
+addon.RefreshArrow()
+assert(find("FontString", "Quest A"), "A zero-size map must not report arrival")
+pin = {uiMapID = map, position = point(0.9, 0.9)}
+width, height = 100, 100
+addon.RefreshArrow()
+assert(find("FontString", "Quest A  •  32 m"), "A saved pin must not replace a tracked quest")
+trackingPin, tracked = true, 0
+addon.RefreshArrow()
+assert(find("FontString", "Map pin  •  91 m"), "An explicitly tracked pin must still work")
+pin = nil
+tracked, trackingPin = 10, false
+addon.OpenRouteMenu(UIParent)
+lastMenu.buttons["Start route"]()
+assert(tracked == 12, "The nearest quest must be first")
+addon.OpenRouteMenu(UIParent)
+lastMenu.buttons["End route"]()
+assert(tracked == 10 and not addon.GetRouteStop(map), "Ending at a different stop restores the original quest")
+addon.OpenRouteMenu(UIParent)
+lastMenu.buttons["Start route"]()
+addon.OpenRouteMenu(UIParent)
+lastMenu.buttons["Skip this stop"]()
+assert(tracked == 10, "Skipping advances to the next quest")
+tracked = 99
+fire("SUPER_TRACKING_CHANGED")
+flushTimers()
+assert(tracked == 99 and not addon.GetRouteStop(map), "The route must yield to manually tracking another quest")
+tracked = 10
+addon.OpenRouteMenu(UIParent)
+lastMenu.buttons["Start route"]()
+tracked = 0
+ready[12] = true
+fire("SUPER_TRACKING_CHANGED")
+flushTimers()
+assert(tracked == 10 and addon.GetRouteStop(map).questID == 10, "WoW clearing completed tracking must advance the route")
+pin = {uiMapID = map, position = point(0.9, 0.9)}
+trackingPin, tracked = true, 0
+fire("SUPER_TRACKING_CHANGED")
+flushTimers()
+assert(trackingPin and not addon.GetRouteStop(map), "The route must yield to an explicitly tracked pin")
+pin, trackingPin = nil, false
+print("Navigation scale, pin priority, route order, advance, manual tracking, and restoration")
+
+local shift, selections, accepting, rewards = false, 0, 0, 0
+local cost, choiceCount = 0, 0
+tokens.questnpc = {}
+C_GossipInfo = {
+    GetAvailableQuests = function() return {{questID = 22}} end,
+    SelectAvailableQuest = function(id) assert(id == 22); selections = selections + 1 end,
+    GetActiveQuests = function() return {} end,
+}
+IsShiftKeyDown = function() return shift end
+GetQuestID = function() return 22 end
+AcceptQuest = function() accepting = accepting + 1 end
+GetNumQuestChoices = function() return choiceCount end
+GetQuestMoneyToGet = function() return cost end
+GetQuestReward = function() rewards = rewards + 1 end
+MovimientoPorClicDB.autoAccept = true
+MovimientoPorClicDB.autoTurnIn = true
+shift = true
+fire("GOSSIP_SHOW")
+assert(selections == 0)
+shift = false
+fire("GOSSIP_SHOW")
+fire("GOSSIP_SHOW")
+assert(selections == 1)
+fire("QUEST_DETAIL")
+assert(accepting == 1)
+cost, choiceCount = 100, 0
+fire("QUEST_COMPLETE")
+assert(rewards == 0)
+cost, choiceCount = 0, 2
+fire("QUEST_COMPLETE")
+assert(rewards == 0)
+choiceCount = 0
+fire("QUEST_COMPLETE")
+assert(rewards == 1)
+print("Quest dialogue holds, duplicate events, payment, and reward choices")
+
+SlashCmdList.MOVIMIENTOPORCLIC("bags")
+local function visibleItem(icon)
+    for _, frame in ipairs(objects) do
+        if frame.kind == "ItemButton" and frame.icon == icon and frame.shown then return frame end
+    end
+end
+assert(visibleItem(22) and visibleItem(33))
+assert(not visibleItem(11) and not visibleItem(55), "Bank items must never appear in the backpack")
+assert(not visibleItem(50), "An unavailable reagent bag must never appear in the backpack")
+assert(find("FontString", "1 of 2 slots free"), "The keyring and bank must not contribute to backpack capacity")
+local label = find("FontString", "Favorites only")
+assert(label and label.parent)
+label.parent:SetChecked(true)
+label.parent:OnClick()
+assert(visibleItem(33) and not visibleItem(22))
+local searchBox = find("EditBox", "")
+searchBox:SetText("pocion")
+searchBox:OnTextChanged()
+assert(visibleItem(33), "Search must ignore Spanish accents")
+alt = true
+visibleItem(33):OnClick("LeftButton")
+assert(MovimientoPorClicDB.bagFavorites[33] == nil and not visibleItem(33))
+print("Bag boundaries, free-space count, favoriting, and accent-insensitive search")

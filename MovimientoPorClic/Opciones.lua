@@ -1,4 +1,5 @@
 local _, addon = ...
+local L = addon.L
 local author = "By Hanfox - DCC"
 local panel = CreateFrame("Frame")
 panel.name = addon.title
@@ -36,9 +37,7 @@ local function Header(page, name)
     divider:SetPoint("RIGHT", page, "RIGHT", -20, 0)
 end
 
-Header(panel, addon.title)
-local category = Settings.RegisterCanvasLayoutCategory(panel, addon.title)
-Settings.RegisterAddOnCategory(category)
+local category
 
 local function HomeRow(y, name, description, iconName, destination)
     local row = CreateFrame("Button", nil, panel)
@@ -77,7 +76,7 @@ end
 local function Page(name, description, icon, y)
     local page = CreateFrame("Frame")
     Header(page, name)
-    local back = Button(page, "Inicio", 70, function() Settings.OpenToCategory(category:GetID()) end)
+    local back = Button(page, L("Home"), 70, function() Settings.OpenToCategory(category:GetID()) end)
     back:SetPoint("TOPRIGHT", -20, -23)
     local child = Settings.RegisterCanvasLayoutSubcategory(category, page, name)
     HomeRow(y, name, description, icon, child)
@@ -102,20 +101,26 @@ local function Note(page, y, value)
     text:SetTextColor(0.86, 0.80, 0.70)
 end
 
-local function Choice(page, refresh, y, caption, read, write)
+local function Choice(page, refresh, y, caption, read, write, available)
     local box = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
     box:SetSize(24, 24)
     box:SetPoint("TOPLEFT", 17, y)
     local label = Text(box, "GameFontHighlight", caption)
     label:SetPoint("LEFT", box, "RIGHT", 6, 0)
-    local function Sync() box:SetChecked(read()) end
+    local labelButton = CreateFrame("Button", nil, box)
+    labelButton:SetAllPoints(label)
+    local function Sync()
+        local enabled = not available or available()
+        box:SetChecked(read())
+        box:SetEnabled(enabled)
+        labelButton:SetEnabled(enabled)
+        label:SetAlpha(enabled and 1 or 0.45)
+    end
     local function Choose()
         write(box:GetChecked())
         Sync()
     end
     box:SetScript("OnClick", Choose)
-    local labelButton = CreateFrame("Button", nil, box)
-    labelButton:SetAllPoints(label)
     labelButton:SetScript("OnClick", function() box:Click() end)
     refresh[#refresh + 1] = Sync
 end
@@ -154,7 +159,7 @@ local function SizeSlider(page, refresh, y, name, caption, key)
         addon.ApplyNavigationSizes()
     end
     slider:HookScript("OnValueChanged", Update)
-    local reset = Button(page, "Restablecer", 90, function() slider:SetValue(range.default) end)
+    local reset = Button(page, L("Reset"), 90, function() slider:SetValue(range.default) end)
     reset:SetPoint("LEFT", slider, "RIGHT", 12, 0)
 
     refresh[#refresh + 1] = function()
@@ -165,66 +170,6 @@ local function SizeSlider(page, refresh, y, name, caption, key)
         sync = false
     end
 end
-
-local general, generalRefresh = Page("Movimiento y misiones",
-    "Clic derecho, botín y diálogo con personajes", "Ability_Rogue_Sprint", -78)
-Heading(general, -80, "Movimiento y botín")
-Choice(general, generalRefresh, -101, "Moverme con clic derecho",
-    function() return addon.ReadMovement() == "1" end,
-    function(value)
-        if addon.SetMovement(value) then MovimientoPorClicDB.initialized = true end
-    end)
-Choice(general, generalRefresh, -133, "Recoger botín automáticamente",
-    function() return C_CVar.GetCVar("autoLootDefault") == "1" end,
-    function(enabled)
-        local value = enabled and "1" or "0"
-        pcall(C_CVar.SetCVar, "autoLootDefault", value)
-        if C_CVar.GetCVar("autoLootDefault") ~= value then
-            addon.Say("WoW no pudo cambiar el ajuste de botín automático.")
-        end
-    end)
-Heading(general, -179, "Diálogos de misión")
-Toggle(general, generalRefresh, -200, "Aceptar misiones al hablar con el personaje", "autoAccept")
-Toggle(general, generalRefresh, -232, "Entregar misiones sin elección de recompensa", "autoTurnIn")
-Note(general, -268, "Mantén Mayús al iniciar un diálogo para hacerlo manualmente.")
-
-local nav, navRefresh, navCategory = Page("Navegación",
-    "Flecha, brújula, marca en el mundo y rutas", "INV_Misc_Map_01", -140)
-Heading(nav, -80, "Indicadores en pantalla")
-Toggle(nav, navRefresh, -101, "Mostrar la flecha de misiones", "questArrow", addon.RefreshArrow)
-SizeSlider(nav, navRefresh, -133, "TrailwardQuestArrowSize", "Tamaño de la flecha", "questArrowSize")
-Toggle(nav, navRefresh, -166, "Mostrar la brújula horizontal", "questCompass", addon.RefreshArrow)
-SizeSlider(nav, navRefresh, -198, "TrailwardQuestCompassSize", "Tamaño de la brújula", "questCompassSize")
-Toggle(nav, navRefresh, -231, "Mostrar la marca en el mundo y avisar al llegar", "questWorldMarker", addon.RefreshArrow)
-Toggle(nav, navRefresh, -263, "Usar yardas y millas", "imperialDistance", addon.RefreshArrow)
-Heading(nav, -309, "Posición de la flecha y la brújula")
-local preview = Button(nav, "Previsualizar y mover", 164, function()
-    SettingsPanel:Close(true)
-    if not SettingsPanel:IsShown() then
-        addon.ToggleNavigationPreview(function() Settings.OpenToCategory(navCategory:GetID()) end)
-    end
-end)
-preview:SetPoint("TOPLEFT", 18, -331)
-local resetPositions = Button(nav, "Restablecer posiciones", 165, addon.ResetNavigationPositions)
-resetPositions:SetPoint("LEFT", preview, "RIGHT", 8, 0)
-Note(nav, -363, "Arrastra los indicadores y pulsa Listo.")
-Heading(nav, -394, "Rutas de misiones")
-local routeButton = Button(nav, "Abrir menú de rutas", 155, addon.OpenRouteMenu)
-routeButton:SetPoint("TOPLEFT", 18, -416)
-Note(nav, -450, "También puedes abrir Ruta desde el mapa del mundo.")
-
-local bags, bagsRefresh = Page("Mochila",
-    "Vista con B, orden automático y aviso de espacio", "INV_Misc_Bag_08", -202)
-Heading(bags, -80, "Inventario")
-Toggle(bags, bagsRefresh, -101, "Abrir la mochila por categorías con B", "bagCategoriesOnB", addon.RefreshBagShortcut)
-Toggle(bags, bagsRefresh, -133, "Ordenar las bolsas al abrir la mochila y al recoger botín", "autoSortBags")
-Toggle(bags, bagsRefresh, -165, "Avisar cuando queden tres espacios libres o menos", "bagSpaceWarning", addon.CheckBagSpace)
-local openBags = Button(bags, "Ver por categorías", 150, function()
-    SettingsPanel:Close(true)
-    if not SettingsPanel:IsShown() then addon.OpenBags() end
-end)
-openBags:SetPoint("TOPLEFT", 18, -215)
-Note(bags, -249, "En la mochila de Trailward, usa Alt + clic izquierdo para cambiar un favorito.")
 
 local function Dropdown(page, refresh, y, options, read, write)
     local control = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
@@ -237,44 +182,147 @@ local function Dropdown(page, refresh, y, options, read, write)
         end
     end)
     refresh[#refresh + 1] = function() control:GenerateMenu() end
+    return control
 end
 
-local bars, barsRefresh = Page("Barras de vida",
-    "Enemigos, compañeros y personaje propio", "Ability_Warrior_Challange", -264)
-Heading(bars, -80, "Enemigos · Visibilidad sobre el nombre")
-Dropdown(bars, barsRefresh, -101, {
-    {key = "off", label = "Desactivadas"},
-    {key = "siempre", label = "Siempre visibles"},
-    {key = "combate", label = "Solo en combate contigo"},
-}, function() return MovimientoPorClicDB and MovimientoPorClicDB.barras or "off" end, addon.BarsCommand)
-Heading(bars, -145, "Enemigos · Texto de vida")
-Dropdown(bars, barsRefresh, -166, {
-    {key = "off", label = "Sin texto"},
-    {key = "numero", label = "Número"},
-    {key = "porcentaje", label = "Porcentaje"},
-    {key = "ambos", label = "Número y porcentaje"},
-}, function() return MovimientoPorClicDB and MovimientoPorClicDB.enemyHealthText or "off" end,
-    function(value)
-        MovimientoPorClicDB.enemyHealthText = value
-        addon.RefreshBars()
-    end)
+function addon.InitializeOptions()
+    Header(panel, addon.title)
+    category = Settings.RegisterCanvasLayoutCategory(panel, addon.title)
+    Settings.RegisterAddOnCategory(category)
 
-local function ResourceToggle(y, key)
-    Choice(bars, barsRefresh, y, "Incluir barra de maná, energía u otro recurso",
-        function() return MovimientoPorClicDB[key] ~= false end,
+    Heading(panel, -338, L("Addon language"))
+    local languageRefresh = {}
+    local selectedLanguage = addon.GetLanguagePreference()
+    local applyLanguage
+    local function RefreshLanguageButton()
+        applyLanguage:SetEnabled(selectedLanguage ~= addon.GetLanguagePreference() and not InCombatLockdown())
+    end
+    local languageControl = Dropdown(panel, languageRefresh, -359, {
+        {key = "auto", label = L("Game language")},
+        {key = "es", label = "Español"},
+        {key = "en", label = "English"},
+    }, function() return selectedLanguage end, function(value)
+        selectedLanguage = value
+        RefreshLanguageButton()
+    end)
+    applyLanguage = Button(panel, L("Apply and reload UI"), 158, function()
+        if InCombatLockdown() then return end
+        MovimientoPorClicDB.language = selectedLanguage
+        ReloadUI()
+    end)
+    applyLanguage:SetPoint("LEFT", languageControl, "RIGHT", 8, 0)
+    RefreshLanguageButton()
+    panel:SetScript("OnShow", function()
+        selectedLanguage = addon.GetLanguagePreference()
+        RefreshLanguageButton()
+        for _, sync in ipairs(languageRefresh) do sync() end
+    end)
+    panel:RegisterEvent("PLAYER_REGEN_DISABLED")
+    panel:RegisterEvent("PLAYER_REGEN_ENABLED")
+    panel:SetScript("OnEvent", RefreshLanguageButton)
+
+    local general, generalRefresh = Page(L("Movement and quests"),
+        L("Right-click movement, loot, and quest dialogue"), "Ability_Rogue_Sprint", -78)
+    Heading(general, -80, L("Movement and loot"))
+    Choice(general, generalRefresh, -101, L("Move with right-click"),
+        function() return addon.ReadMovement() == "1" end,
         function(value)
-            MovimientoPorClicDB[key] = value == true
+            if addon.SetMovement(value) then MovimientoPorClicDB.initialized = true end
+        end)
+    Choice(general, generalRefresh, -133, L("Auto-loot items"),
+        function() return C_CVar.GetCVar("autoLootDefault") == "1" end,
+        function(enabled)
+            local value = enabled and "1" or "0"
+            pcall(C_CVar.SetCVar, "autoLootDefault", value)
+            if C_CVar.GetCVar("autoLootDefault") ~= value then
+                addon.Say(L("WoW could not change the auto-loot setting."))
+            end
+        end)
+    Heading(general, -179, L("Quest dialogue"))
+    Toggle(general, generalRefresh, -200, L("Accept quests when talking to the quest giver"), "autoAccept")
+    Toggle(general, generalRefresh, -232, L("Turn in quests with no reward choice"), "autoTurnIn")
+    Note(general, -268, L("Hold Shift when starting a conversation to handle it manually."))
+
+    local nav, navRefresh, navCategory = Page(L("Navigation"),
+        L("Arrow, compass, world marker, and routes"), "INV_Misc_Map_01", -140)
+    Heading(nav, -80, L("On-screen navigation"))
+    Toggle(nav, navRefresh, -101, L("Show the quest arrow"), "questArrow", addon.RefreshArrow)
+    SizeSlider(nav, navRefresh, -133, "TrailwardQuestArrowSize", L("Arrow size"), "questArrowSize")
+    Toggle(nav, navRefresh, -166, L("Show the horizontal compass"), "questCompass", addon.RefreshArrow)
+    SizeSlider(nav, navRefresh, -198, "TrailwardQuestCompassSize", L("Compass size"), "questCompassSize")
+    Toggle(nav, navRefresh, -231, L("Show the world marker and announce arrival"), "questWorldMarker", addon.RefreshArrow)
+    Toggle(nav, navRefresh, -263, L("Use yards and miles"), "imperialDistance", addon.RefreshArrow)
+    Heading(nav, -309, L("Arrow and compass position"))
+    local preview = Button(nav, L("Preview and move"), 164, function()
+        SettingsPanel:Close(true)
+        if not SettingsPanel:IsShown() then
+            addon.ToggleNavigationPreview(function() Settings.OpenToCategory(navCategory:GetID()) end)
+        end
+    end)
+    preview:SetPoint("TOPLEFT", 18, -331)
+    local resetPositions = Button(nav, L("Reset positions"), 165, addon.ResetNavigationPositions)
+    resetPositions:SetPoint("LEFT", preview, "RIGHT", 8, 0)
+    Note(nav, -363, L("Drag the indicators and click Done."))
+    Heading(nav, -394, L("Quest routes"))
+    local routeButton = Button(nav, L("Open route menu"), 155, addon.OpenRouteMenu)
+    routeButton:SetPoint("TOPLEFT", 18, -416)
+    Note(nav, -450, L("You can also open Route from the world map."))
+
+    local bags, bagsRefresh = Page(L("Backpack"),
+        L("B shortcut, auto-sort, and bag space alert"), "INV_Misc_Bag_08", -202)
+    Heading(bags, -80, L("Inventory"))
+    Toggle(bags, bagsRefresh, -101, L("Open the categorized backpack with B"), "bagCategoriesOnB", addon.RefreshBagShortcut)
+    Toggle(bags, bagsRefresh, -133, L("Sort bags when opening the backpack or looting"), "autoSortBags")
+    Toggle(bags, bagsRefresh, -165, L("Warn when three or fewer general bag slots are free"), "bagSpaceWarning", addon.CheckBagSpace)
+    local openBags = Button(bags, L("View categories"), 150, function()
+        SettingsPanel:Close(true)
+        if not SettingsPanel:IsShown() then addon.OpenBags() end
+    end)
+    openBags:SetPoint("TOPLEFT", 18, -215)
+    Note(bags, -249, L("In Trailward's backpack, Alt-left-click to change a favorite."))
+
+    local bars, barsRefresh = Page(L("Health bars"),
+        L("Enemies, teammates, and your character"), "Ability_Warrior_Challange", -264)
+    Heading(bars, -80, L("Enemies · Visibility above the name"))
+    Dropdown(bars, barsRefresh, -101, {
+        {key = "off", label = L("Disabled")},
+        {key = "siempre", label = L("Always visible")},
+        {key = "combate", label = L("Only in combat with you")},
+    }, function() return MovimientoPorClicDB and MovimientoPorClicDB.barras or "off" end, addon.BarsCommand)
+    Heading(bars, -145, L("Enemies · Health text"))
+    Dropdown(bars, barsRefresh, -166, {
+        {key = "off", label = L("No text")},
+        {key = "numero", label = L("Number")},
+        {key = "porcentaje", label = L("Percentage")},
+        {key = "ambos", label = L("Number and percentage")},
+    }, function() return MovimientoPorClicDB and MovimientoPorClicDB.enemyHealthText or "off" end,
+        function(value)
+            MovimientoPorClicDB.enemyHealthText = value
             addon.RefreshBars()
         end)
+
+    local function ResourceToggle(y, key, visibilityKey)
+        Choice(bars, barsRefresh, y, L("Show the mana, energy, or other resource bar"),
+            function() return MovimientoPorClicDB[key] ~= false end,
+            function(value)
+                MovimientoPorClicDB[key] = value == true
+                addon.RefreshBars()
+            end, function() return MovimientoPorClicDB[visibilityKey] == true end)
+    end
+
+    local function RefreshFriendlyControls()
+        addon.RefreshBars()
+        for _, sync in ipairs(barsRefresh) do sync() end
+    end
+
+    Heading(bars, -214, L("Party or raid members"))
+    Toggle(bars, barsRefresh, -234, L("Show their health bars on the left"), "barsGroup", RefreshFriendlyControls)
+    ResourceToggle(-264, "barsGroupPower", "barsGroup")
+    Heading(bars, -310, L("Your character"))
+    Toggle(bars, barsRefresh, -330, L("Show my health bar at the bottom center"), "barsPlayer", RefreshFriendlyControls)
+    ResourceToggle(-360, "barsPlayerPower", "barsPlayer")
 end
 
-Heading(bars, -214, "Compañeros de grupo o banda")
-Toggle(bars, barsRefresh, -234, "Mostrar sus barras de vida a la izquierda", "barsGroup", addon.RefreshBars)
-ResourceToggle(-264, "barsGroupPower")
-Heading(bars, -310, "Personaje propio")
-Toggle(bars, barsRefresh, -330, "Mostrar mi barra de vida en el centro inferior", "barsPlayer", addon.RefreshBars)
-ResourceToggle(-360, "barsPlayerPower")
-
 function addon.OpenOptions()
-    Settings.OpenToCategory(category:GetID())
+    if category then Settings.OpenToCategory(category:GetID()) end
 end

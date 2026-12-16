@@ -1,4 +1,5 @@
 local _, addon = ...
+local L = addon.L
 local setting = "autoInteract"
 addon.title = "Trailward"
 
@@ -17,7 +18,7 @@ end
 local function SetMovement(enabled)
     local current = ReadSetting()
     if current == nil then
-        Say("El ajuste de movimiento por clic no está disponible.")
+        Say(L("The click-to-move setting is unavailable."))
         return false
     end
 
@@ -25,12 +26,12 @@ local function SetMovement(enabled)
     if current ~= desired then
         pcall(C_CVar.SetCVar, setting, desired)
         if ReadSetting() ~= desired then
-            Say("WoW no aplicó el cambio. Vuelve a intentarlo fuera de combate.")
+            Say(L("WoW could not apply the change. Try again out of combat."))
             return false
         end
     end
 
-    Say(enabled and "Activado. Haz clic derecho en el suelo para moverte." or "Desactivado.")
+    Say(enabled and L("Enabled. Right-click the ground to move.") or L("Disabled."))
     return true
 end
 addon.SetMovement = SetMovement
@@ -40,30 +41,30 @@ SLASH_MOVIMIENTOPORCLIC1 = "/moverclic"
 SLASH_MOVIMIENTOPORCLIC2 = "/trailward"
 SlashCmdList.MOVIMIENTOPORCLIC = function(message)
     local command = message:match("^%s*(.-)%s*$"):lower()
-    local bars = command:match("^barras%s+(.*)$")
-    if command == "" or command == "opciones" then
+    local bars = command:match("^barras%s+(.*)$") or command:match("^bars%s+(.*)$")
+    if command == "" or command == "opciones" or command == "options" then
         addon.OpenOptions()
-    elseif command == "mochila" then
+    elseif command == "mochila" or command == "bags" then
         addon.ToggleBags()
-    elseif command == "ruta" then
+    elseif command == "ruta" or command == "route" then
         addon.OpenRouteMenu(UIParent)
-    elseif command == "barras" or bars then
+    elseif command == "barras" or command == "bars" or bars then
         addon.BarsCommand(bars or "")
     elseif command == "on" or command == "off" then
         if SetMovement(command == "on") then
             MovimientoPorClicDB.initialized = true
         end
-    elseif command == "estado" then
+    elseif command == "estado" or command == "status" then
         local value = ReadSetting()
         if value == nil then
-            Say("El ajuste de movimiento por clic no está disponible.")
+            Say(L("The click-to-move setting is unavailable."))
         else
-            Say(value == "1" and "Activado." or "Desactivado.")
+            Say(value == "1" and L("Enabled.") or L("Disabled."))
         end
-        Say("Usa /moverclic on o /moverclic off.")
-        Say("Usa /moverclic barras para configurar las barras enemigas.")
+        Say(L("Use /trailward on or /trailward off."))
+        Say(L("Use /trailward bars to configure enemy bars."))
     else
-        Say("Usa /trailward para abrir las opciones o /trailward estado para ver el movimiento.")
+        Say(L("Use /trailward to open settings or /trailward status to check click-to-move."))
     end
 end
 
@@ -79,6 +80,10 @@ loader:SetScript("OnEvent", function(self, _, addonName)
     if MovimientoPorClicDB.questArrow == nil then
         MovimientoPorClicDB.questArrow = true
     end
+    addon.InitializeLanguage()
+    addon.ApplyCompassLanguage()
+    addon.ApplyNavigationLanguage()
+    addon.InitializeOptions()
     -- Activate once. After that, WoW remembers the setting, including changes in Options.
     if not MovimientoPorClicDB.initialized and SetMovement(true) then
         MovimientoPorClicDB.initialized = true

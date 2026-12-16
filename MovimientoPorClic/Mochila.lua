@@ -1,24 +1,35 @@
 local _, addon = ...
+local L = addon.L
 local bagIndex = Enum.BagIndex
 local itemClass = Enum.ItemClass
 local groups = {
-    "Objetos de misión", "Equipamiento", "Consumibles", "Materiales",
-    "Recetas", "Munición", "Llaves", "Otros", "Chatarra", "Espacios libres", "Favoritos",
+    "Quest items", "Equipment", "Consumables", "Materials",
+    "Recipes", "Ammo", "Keys", "Other", "Junk", "Empty slots", "Favorites",
 }
 local groupOrder = {11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
+local carriedBags = {}
+if bagIndex.Keyring then carriedBags[#carriedBags + 1] = bagIndex.Keyring end
+for bag = bagIndex.Backpack, bagIndex.Bag_4 do carriedBags[#carriedBags + 1] = bag end
+local inventory = Constants and Constants.InventoryConstants
+if bagIndex.ReagentBag and inventory and (inventory.NumReagentBagSlots or 0) > 0 then
+    carriedBags[#carriedBags + 1] = bagIndex.ReagentBag
+end
 
-local classGroup = {
-    [itemClass.Weapon] = 2, [itemClass.Armor] = 2, [itemClass.Profession] = 2,
-    [itemClass.Consumable] = 3,
-    [itemClass.Tradegoods] = 4, [itemClass.Reagent] = 4, [itemClass.Gem] = 4,
-    [itemClass.ItemEnhancement] = 4,
-    [itemClass.Recipe] = 5, [itemClass.Projectile] = 6, [itemClass.Key] = 7,
+local groupsByClassName = {
+    Weapon = 2, Armor = 2, Profession = 2, Consumable = 3,
+    Tradegoods = 4, Reagent = 4, Gem = 4, ItemEnhancement = 4,
+    Recipe = 5, Projectile = 6, Key = 7,
 }
+local classGroup = {}
+for name, group in pairs(groupsByClassName) do
+    local class = itemClass[name]
+    if class then classGroup[class] = group end
+end
 
 local function Category(bag, info, quest)
     if not info then return 10 end
     local _, _, _, _, _, class = C_Item.GetItemInfoInstant(info.itemID)
-    if (quest and (quest.isQuestItem or quest.questID)) or class == itemClass.Questitem then
+    if (quest and (quest.isQuestItem or (quest.questID or 0) > 0)) or (class and class == itemClass.Questitem) then
         return 1
     end
     if bag == bagIndex.Keyring then return 7 end
@@ -26,7 +37,7 @@ local function Category(bag, info, quest)
     return classGroup[class] or 8
 end
 
-local window, scroll, content, space, sortButton, search, empty
+local window, scroll, content, space, sortButton, search, empty, favoritesOnly
 local headings, slots = {}, {}
 local columns, step, width = 8, 44, 388
 local looting, sortTimer, sortAfterCombat
@@ -35,7 +46,8 @@ local accents = {["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] 
     ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o", ["Ú"] = "u", ["Ü"] = "u", ["Ñ"] = "ñ"}
 
 local function SearchKey(text)
-    return text:lower():gsub("[\194-\244][\128-\191]+", accents)
+    local normalized = text:gsub("[\194-\244][\128-\191]+", accents)
+    return (normalized:gsub("[A-Z]", string.lower))
 end
 
 local function IsFavorite(info)
@@ -43,13 +55,17 @@ local function IsFavorite(info)
     return info and favorites and favorites[info.itemID] == true
 end
 
+local function IsShown(frame)
+    return frame and frame:IsShown()
+end
+
 local function CursorBusy()
-    return GetCursorInfo() ~= nil or SpellIsTargeting() or StackSplitFrame:IsShown()
+    return GetCursorInfo() ~= nil or SpellIsTargeting() or IsShown(StackSplitFrame)
 end
 
 local function CanSort()
     return not InCombatLockdown() and not CursorBusy() and not looting
-        and not TradeFrame:IsShown() and not MerchantFrame:IsShown()
+        and not IsShown(TradeFrame) and not IsShown(MerchantFrame)
 end
 
 local function UpdateSortButton()
@@ -121,8 +137,9 @@ Refresh = function()
     local items, shown, free, capacity = {}, {}, 0, 0
     local query = SearchKey(search:GetText():match("^%s*(.-)%s*$"))
     for index in ipairs(groups) do items[index] = {} end
-    for bag = bagIndex.Keyring, bagIndex.ReagentBag do
-        local count = bag == bagIndex.Keyring and GetKeyRingSize() or C_Container.GetContainerNumSlots(bag)
+    local onlyFavorites = favoritesOnly:GetChecked()
+    for _, bag in ipairs(carriedBags) do
+        local count = C_Container.GetContainerNumSlots(bag)
         if bag ~= bagIndex.Keyring then capacity = capacity + count end
         for slot = 1, count do
             local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -131,10 +148,10 @@ Refresh = function()
                 local quest = info and C_Container.GetContainerItemQuestInfo(bag, slot)
                 local group = Category(bag, info, quest)
                 local favorite = IsFavorite(info)
-                if query == "" or (info and (
+                if (not onlyFavorites or favorite) and (query == "" or (info and (
                     SearchKey(info.itemName or ""):find(query, 1, true)
-                    or SearchKey(groups[group]):find(query, 1, true)
-                    or favorite and SearchKey(groups[11]):find(query, 1, true))) then
+                    or SearchKey(L(groups[group])):find(query, 1, true)
+                    or favorite and SearchKey(L(groups[11])):find(query, 1, true)))) then
                     local category = items[favorite and 11 or group]
                     category[#category + 1] = {bag = bag, slot = slot, info = info, quest = quest}
                 end
@@ -149,7 +166,7 @@ Refresh = function()
         if #entries > 0 then
             heading:ClearAllPoints()
             heading:SetPoint("TOPLEFT", content, "TOPLEFT", 3, -y)
-            heading:SetText(groups[index])
+            heading:SetText(L(groups[index]))
             y = y + 20
             for position, entry in ipairs(entries) do
                 local button = ItemButton(entry.bag, entry.slot)
@@ -163,7 +180,12 @@ Refresh = function()
             y = y + math.ceil(#entries / columns) * step + 6
         end
     end
-    empty:SetShown(not next(shown))
+    local hasResults = next(shown) ~= nil
+    if not hasResults then
+        empty:SetText(onlyFavorites and query == "" and L("There are no favorite items in your backpack.")
+            or L("No matching items."))
+    end
+    empty:SetShown(not hasResults)
     for _, button in pairs(slots) do
         if not shown[button] then button:Hide() end
     end
@@ -172,7 +194,7 @@ Refresh = function()
     content:SetHeight(math.max(y, height))
     window:SetHeight(height + 103)
     scroll:SetVerticalScroll(math.min(scroll:GetVerticalScroll(), math.max(0, y - height)))
-    space:SetText(("%d de %d espacios libres"):format(free, capacity))
+    space:SetText((L("%d of %d slots free")):format(free, capacity))
 end
 
 local function CreateWindow()
@@ -209,7 +231,7 @@ local function CreateWindow()
 
     local title = header:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("LEFT", 1, 0)
-    title:SetText("Mochila por categorías")
+    title:SetText(L("Categorized backpack"))
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -3, -3)
     close:SetScript("OnClick", function() window:Hide() end)
@@ -225,30 +247,40 @@ local function CreateWindow()
     end
     empty = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     empty:SetPoint("TOPLEFT", 3, -8)
-    empty:SetText("No hay objetos que coincidan.")
 
     search = CreateFrame("EditBox", nil, window, "SearchBoxTemplate")
     search:SetSize(168, 22)
     search:SetPoint("TOPLEFT", 17, -36)
     search:SetAutoFocus(false)
     search:HookScript("OnTextChanged", function()
+        if CursorBusy() then return end
         scroll:SetVerticalScroll(0)
         if sortButton then Refresh() end
     end)
-    local favoriteHint = window:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    favoriteHint:SetPoint("TOPRIGHT", -16, -43)
-    favoriteHint:SetText("Alt + clic para favoritos")
+    favoritesOnly = CreateFrame("CheckButton", nil, window, "UICheckButtonTemplate")
+    favoritesOnly:SetSize(23, 23)
+    favoritesOnly:SetPoint("LEFT", search, "RIGHT", 13, 0)
+    local favoriteLabel = favoritesOnly:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    favoriteLabel:SetPoint("LEFT", favoritesOnly, "RIGHT", 3, 0)
+    favoriteLabel:SetText(L("Favorites only"))
+    favoritesOnly:SetScript("OnClick", function()
+        if CursorBusy() then return end
+        scroll:SetVerticalScroll(0)
+        Refresh()
+    end)
 
     space = window:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     space:SetPoint("BOTTOMLEFT", 14, 14)
     sortButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
     sortButton:SetSize(106, 22)
     sortButton:SetPoint("BOTTOMRIGHT", -12, 9)
-    sortButton:SetText("Ordenar ahora")
+    sortButton:SetText(L("Sort now"))
     sortButton:SetScript("OnClick", function()
         if CanSort() then C_Container.SortBags() end
     end)
-    StackSplitFrame:HookScript("OnHide", function() C_Timer.After(0, Refresh) end)
+    if StackSplitFrame then
+        StackSplitFrame:HookScript("OnHide", function() C_Timer.After(0, Refresh) end)
+    end
 end
 
 local lowSpace
@@ -268,7 +300,7 @@ local function CheckBagSpace()
         lowSpace = nil
     elseif not lowSpace then
         lowSpace = true
-        UIErrorsFrame:AddMessage(("Trailward • Espacios libres en bolsas generales: %d"):format(free), 1, 0.79, 0.4)
+        UIErrorsFrame:AddMessage((L("Trailward • General bag slots free: %d")):format(free), 1, 0.79, 0.4)
     end
 end
 addon.CheckBagSpace = CheckBagSpace
@@ -313,7 +345,7 @@ end
 
 local function AddCategoryMenu(_, root)
     root:CreateDivider()
-    root:CreateButton("Ver por categorías con Trailward", addon.OpenBags)
+    root:CreateButton(L("View categories with Trailward"), addon.OpenBags)
 end
 Menu.ModifyMenu("MENU_CONTAINER_FRAME_COMBINED", AddCategoryMenu)
 Menu.ModifyMenu("MENU_CONTAINER_FRAME", function(owner, root)

@@ -1,4 +1,5 @@
 local _, addon = ...
+local L = addon.L
 local driver = CreateFrame("Frame")
 local units = {}
 local overlays = {}
@@ -10,9 +11,9 @@ local groupRows = {}
 local playerRow
 
 local modes = {
-    off = "Desactivadas. Se usan las barras de WoW.",
-    siempre = "Sobre el nombre de los enemigos cercanos.",
-    combate = "Sobre el nombre, solo en combate con ese enemigo.",
+    off = "Disabled. WoW's bars are used.",
+    siempre = "Above nearby enemy names.",
+    combate = "Above the name, only while fighting that enemy.",
 }
 
 local function SyncEnemyPlates()
@@ -344,14 +345,16 @@ driver:SetScript("OnUpdate", function(_, delta)
 end)
 
 function addon.BarsCommand(command)
+    if command == "always" then command = "siempre" end
+    if command == "combat" then command = "combate" end
     if modes[command] then
         MovimientoPorClicDB.barras = command
         if command ~= "off" then MovimientoPorClicDB.barsCombat = command == "combate" end
         SyncEnemyPlates()
         Update()
     end
-    addon.Say(modes[MovimientoPorClicDB.barras] or modes.off)
-    if syncPending then addon.Say("El ajuste de placas enemigas se volverá a aplicar al salir de combate.") end
+    addon.Say(L(modes[MovimientoPorClicDB.barras] or modes.off))
+    if syncPending then addon.Say(L("Enemy nameplates will be updated when combat ends.")) end
     if command ~= "" and modes[command] then return end
-    addon.Say("Usa /trailward barras siempre, /trailward barras combate o /trailward barras off.")
+    addon.Say(L("Use /trailward bars always, /trailward bars combat, or /trailward bars off."))
 end

@@ -1,7 +1,8 @@
 local _, addon = ...
+local L = addon.L
 local quest = CreateFrame("Frame")
 local selected, lastAction = {}, {}
-local editing, moving, arrived, marker, markerAnchor, pickedQuest, afterPreview
+local editing, moving, arrived, marker, markerAnchor, afterPreview
 
 local function RunOnce(event, key, action, ...)
     local now = GetTime()
@@ -93,7 +94,7 @@ progress:SetTextColor(1, 0.8, 0.43)
 
 local function QuestProgress(questID)
     if not questID then return end
-    if C_QuestLog.ReadyForTurnIn(questID) then return "Lista para entregar" end
+    if C_QuestLog.ReadyForTurnIn(questID) then return L("Ready to turn in") end
     for _, objective in ipairs(C_QuestLog.GetQuestObjectives(questID) or {}) do
         if not objective.finished and objective.text and objective.text ~= "" then
             return objective.text
@@ -103,86 +104,101 @@ end
 
 local function OpenQuestMenu(self)
     MenuUtil.CreateContextMenu(self, function(_, menu)
-        menu:CreateTitle("Seguir misión")
+        menu:SetScrollMode(370)
+        menu:CreateTitle(L("Track quest"))
         if addon.AddRouteControls then
-            local routeMenu = menu:CreateButton("Ruta de misiones")
+            local routeMenu = menu:CreateButton(L("Quest route"))
             routeMenu:SetScrollMode(370)
             addon.AddRouteControls(routeMenu)
             menu:CreateDivider()
         end
         local pin = C_Map.GetUserWaypoint()
         if pin then
-            menu:CreateButton("Marca del mapa", function()
+            menu:CreateButton(L("Map pin"), function()
                 if addon.StopRoute then addon.StopRoute(false, true) end
-                pickedQuest = nil
                 C_SuperTrack.SetSuperTrackedUserWaypoint(true)
                 addon.RefreshArrow()
             end)
         end
-        local count = C_QuestLog.GetNumQuestLogEntries()
-        for index = 1, count do
+        local hasQuest
+        for index = 1, C_QuestLog.GetNumQuestLogEntries() do
             local info = C_QuestLog.GetInfo(index)
-            if info and not info.isHeader and not info.isHidden and info.questID > 0 then
+            if info and not info.isHeader and not info.isHidden and info.questID and info.questID > 0 then
+                hasQuest = true
                 local questID = info.questID
                 menu:CreateButton(info.title, function()
                     if addon.StopRoute then addon.StopRoute(false, true) end
-                    pickedQuest = questID
                     C_SuperTrack.SetSuperTrackedQuestID(questID)
                     addon.RefreshArrow()
                 end)
             end
         end
-        if count == 0 and not pin then menu:CreateTitle("Sin misiones en el registro") end
+        if not hasQuest and not pin then menu:CreateTitle(L("No quests in the log")) end
     end)
 end
 
 local choose = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
 choose:SetSize(69, 21)
 choose:SetPoint("TOPLEFT", arrow, "TOP", 34, -16)
-choose:SetText("Misiones")
 choose:SetScript("OnClick", OpenQuestMenu)
 
 local function PublicNumber(value)
     return type(value) == "number" and (not issecretvalue or not issecretvalue(value))
+        and value > -math.huge and value < math.huge
 end
+
+local function IsCoordinate(value)
+    return PublicNumber(value) and value >= 0 and value <= 1
+end
+addon.IsMapCoordinate = IsCoordinate
+
+local function GetMapDimensions(map)
+    local width, height = C_Map.GetMapWorldSize(map)
+    if PublicNumber(width) and PublicNumber(height) and width > 0 and height > 0 then
+        return width, height
+    end
+end
+addon.GetMapDimensions = GetMapDimensions
 
 local function PickDestination(map, x, y)
     local stop, index, total
     if addon.GetRouteStop then stop, index, total = addon.GetRouteStop(map) end
     if stop then
-        return stop.x, stop.y, ("Ruta %d/%d • %s"):format(index, total, stop.title), stop.questID
+        return stop.x, stop.y, (L("Route %d/%d • %s")):format(index, total, stop.title), stop.questID
     end
     local pin = C_Map.GetUserWaypoint()
     local tracked = C_SuperTrack.GetSuperTrackedQuestID()
-    if pickedQuest ~= tracked then pickedQuest = nil end
-    if pin and pin.uiMapID == map and not pickedQuest then
+    local tracksQuest = PublicNumber(tracked) and tracked > 0
+    if pin and pin.uiMapID == map and (C_SuperTrack.IsSuperTrackingUserWaypoint() or not tracksQuest) then
         local px, py = pin.position:GetXY()
-        return px, py, "Marca del mapa"
+        if IsCoordinate(px) and IsCoordinate(py) then return px, py, L("Map pin") end
     end
 
     local quests = C_QuestLog.GetQuestsOnMap(map) or {}
-    if tracked and tracked > 0 then
+    if tracksQuest then
         local qx, qy = C_QuestLog.GetNextWaypointForMap(tracked, map)
-        local title = C_QuestLog.GetTitleForQuestID(tracked) or "Misión seguida"
-        if qx and qy then return qx, qy, title, tracked end
+        local title = C_QuestLog.GetTitleForQuestID(tracked) or L("Tracked quest")
+        if IsCoordinate(qx) and IsCoordinate(qy) then return qx, qy, title, tracked end
         for _, poi in ipairs(quests) do
-            if poi.questID == tracked then return poi.x, poi.y, title, tracked end
+            if poi.questID == tracked and IsCoordinate(poi.x) and IsCoordinate(poi.y) then
+                return poi.x, poi.y, title, tracked
+            end
         end
         return
     end
 
     local nearest, distance
-    local width, height = C_Map.GetMapWorldSize(map)
+    local width, height = GetMapDimensions(map)
     width, height = width or 1, height or 1
     for _, poi in ipairs(quests) do
-        if poi.questID and poi.questID > 0 and poi.x and poi.y then
+        if poi.questID and poi.questID > 0 and IsCoordinate(poi.x) and IsCoordinate(poi.y) then
             local dx, dy = (poi.x - x) * width, (poi.y - y) * height
             local squared = dx * dx + dy * dy
             if not distance or squared < distance then nearest, distance = poi, squared end
         end
     end
     if nearest then
-        return nearest.x, nearest.y, C_QuestLog.GetTitleForQuestID(nearest.questID) or "Misión cercana", nearest.questID
+        return nearest.x, nearest.y, C_QuestLog.GetTitleForQuestID(nearest.questID) or L("Nearby quest"), nearest.questID
     end
 end
 
@@ -224,7 +240,9 @@ local function FormatDistance(yards, imperial)
     if distance < perLargeUnit - 0.5 then
         return ("%d %s"):format(math.floor(distance + 0.5), imperial and "yd" or "m")
     end
-    return ("%.1f %s"):format(distance / perLargeUnit, imperial and "mi" or "km"):gsub("%.", ",")
+    local formatted = ("%.1f %s"):format(distance / perLargeUnit, imperial and "mi" or "km")
+    if addon.GetLanguage() == "es" then formatted = formatted:gsub("%.", ",") end
+    return formatted
 end
 
 local function DrawNavigation()
@@ -235,8 +253,8 @@ local function DrawNavigation()
         pointer:SetShown(true)
         pointer:SetRotation(math.rad(-35))
         choose:Hide()
-        label:SetText("El medallón del Filo Ardiente  •  320 m")
-        progress:SetText("2/5 objetos recogidos")
+        label:SetText(L("The Burning Blade medallion  •  320 m"))
+        progress:SetText(L("2/5 items collected"))
         arrow:Show()
         return
     end
@@ -252,7 +270,7 @@ local function DrawNavigation()
     local questText, bearing
     if position then
         local x, y = position:GetXY()
-        if PublicNumber(x) and PublicNumber(y) then
+        if IsCoordinate(x) and IsCoordinate(y) then
             local now = GetTime()
             if now >= nextSearch or map ~= selected.map then
                 selected.x, selected.y, selected.title, selected.questID = PickDestination(map, x, y)
@@ -261,23 +279,23 @@ local function DrawNavigation()
                 nextSearch = now + 0.7
             end
             if selected.x and selected.y then
-                local width, height = C_Map.GetMapWorldSize(map)
+                local width, height = GetMapDimensions(map)
+                local hasScale = width ~= nil
                 local dx = (selected.x - x) * (width or 1)
                 local dy = (selected.y - y) * (height or 1)
-                local hasScale = width and height and width > 0 and height > 0
                 local distance = math.sqrt(dx * dx + dy * dy)
                 local here = distance < (hasScale and 6 or 0.003)
                 if db.questWorldMarker then
                     local target = ("%d:%d:%.4f:%.4f"):format(map, selected.questID or 0, selected.x, selected.y)
                     if here and arrived ~= target then
-                        UIErrorsFrame:AddMessage("Trailward • Llegaste al punto de misión", 1, 0.79, 0.4)
+                        UIErrorsFrame:AddMessage(L("Trailward • You reached the quest location"), 1, 0.79, 0.4)
                         arrived = target
                     elseif distance >= (hasScale and 12 or 0.006) then
                         arrived = nil
                     end
                 end
                 if not here then bearing = math.atan2(-dx, -dy) - facing end
-                local suffix = here and "  •  Aquí"
+                local suffix = here and L("  •  Here")
                     or (hasScale and "  •  " .. FormatDistance(distance, db.imperialDistance) or "")
                 questText = selected.title .. suffix
             end
@@ -369,8 +387,12 @@ ConfigureDrag(addon.compassFrame, "compassPosition")
 local done = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
 done:SetSize(62, 22)
 done:SetPoint("TOPLEFT", arrow, "TOP", 36, -16)
-done:SetText("Listo")
 done:Hide()
+
+function addon.ApplyNavigationLanguage()
+    choose:SetText(L("Quests"))
+    done:SetText(L("Done"))
+end
 
 function addon.ToggleNavigationPreview(onFinish)
     editing = not editing

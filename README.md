@@ -6,7 +6,7 @@
 
 Plan quest routes, follow your next objective with an arrow or compass, and open your categorized backpack with **B**.
 
-**World of Warcraft Forever 1.60.1 · Spanish in-game interface**
+**World of Warcraft Forever 1.60.1 · English and Spanish interface**
 
 [Download the latest release](https://github.com/IHanfoxI/Trailward/releases/latest) · [CurseForge project](https://www.curseforge.com/wow/addons/trailward)
 
@@ -20,10 +20,11 @@ Plan quest routes, follow your next objective with an arrow or compass, and open
 
 | Task | Where to find it |
 | --- | --- |
-| Plan a quest route | Open the world map, click **Ruta**, select quests in your zone, and click **Iniciar ruta**. You can also type `/trailward ruta`. |
-| Move or resize the arrow and compass | Open `/trailward` and select **Navegación**. Use the size sliders or click **Previsualizar y mover** to reposition them. |
-| Open the categorized backpack | Type `/trailward mochila`. To use **B**, enable **Abrir la mochila por categorías con B** under **Mochila**. |
-| Favorite an item | **Alt + left-click** the item in Trailward's backpack. |
+| Plan a quest route | Open the world map, click **Route**, select quests in your zone, and click **Start route**. You can also type `/trailward route`. |
+| Move or resize the arrow and compass | Open `/trailward` and select **Navigation**. Use the size sliders or click **Preview and move** to reposition them. |
+| Open the categorized backpack | Type `/trailward bags`. To use **B**, enable **Open the categorized backpack with B** under **Backpack**. |
+| View favorites | **Alt + left-click** an item to favorite it and select **Favorites only** in Trailward's backpack. |
+| Change the language | On the main `/trailward` screen, choose **Game language**, **Español**, or **English**, then click **Apply and reload UI**. Automatic selection uses Spanish for esES and esMX clients and English for other locales. |
 
 ## Features
 
@@ -42,7 +43,11 @@ Plan quest routes, follow your next objective with an arrow or compass, and open
 
 - Enable right-click movement and auto-loot from Trailward's settings.
 - Optionally accept and turn in quests when talking to quest givers. Paid turn-ins and reward choices are handled manually. Hold **Shift** when starting a conversation to handle it yourself.
-- Set enemy health and resource bars to always show, show only when the enemy is in combat with you, or stay off.
+- Under **Health bars**, set when enemy bars appear and choose whether to show the current health number, percentage, or both. Enable health and resource bars for party or raid members and your own character independently.
+
+## Internal tests
+
+Run `lua tests/run.lua` from the repository root with Lua 5.1. The tests simulate the WoW API.
 
 ## License
 

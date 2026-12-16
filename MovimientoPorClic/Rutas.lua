@@ -1,12 +1,10 @@
 local _, addon = ...
+local L = addon.L
 local route, mapFrame, overlay
 local pins, lines = {}, {}
 local pendingRefresh, pendingRestore
 
-local function IsCoordinate(value)
-    return type(value) == "number" and (not issecretvalue or not issecretvalue(value))
-        and value >= 0 and value <= 1
-end
+local IsCoordinate = addon.IsMapCoordinate
 
 local function QuestPoint(questID, mapID, poi)
     local destinationMap, x, y = C_QuestLog.GetNextWaypoint(questID)
@@ -41,7 +39,7 @@ local function ZoneQuests(mapID)
 end
 
 local function OrderStops(mapID, stops, x, y)
-    local width, height = C_Map.GetMapWorldSize(mapID)
+    local width, height = addon.GetMapDimensions(mapID)
     width, height = width or 1, height or 1
     local ordered = {}
     while #stops > 0 do
@@ -142,11 +140,18 @@ function addon.StopRoute(finished, changingTarget)
     RestoreTracking()
     RefreshMap()
     addon.RefreshArrow()
-    if finished then addon.Say("Ruta de misiones finalizada.") end
+    if finished then addon.Say(L("Quest route finished.")) end
 end
 
 local function RefreshRoute()
     if not route then return end
+    local ownedQuest = route.previous.owned
+    local trackedQuest = C_SuperTrack.GetSuperTrackedQuestID()
+    if ownedQuest and trackedQuest ~= ownedQuest and C_SuperTrack.IsSuperTrackingAnything() then
+        addon.StopRoute(false, true)
+        return
+    end
+
     local stop = route.stops[route.index]
     while stop and (not C_QuestLog.IsOnQuest(stop.questID)
         or not stop.turnIn and C_QuestLog.ReadyForTurnIn(stop.questID)) do
@@ -156,10 +161,13 @@ local function RefreshRoute()
     if not stop then addon.StopRoute(true); return end
     local x, y = QuestPoint(stop.questID, route.mapID, MapPoints(route.mapID)[stop.questID])
     if x then stop.x, stop.y = x, y end
-    if route.previous.owned ~= stop.questID and not InCombatLockdown()
-        and C_Map.GetBestMapForUnit("player") == route.mapID then
+    if trackedQuest == stop.questID then
         route.previous.owned = stop.questID
+    elseif not InCombatLockdown() and C_Map.GetBestMapForUnit("player") == route.mapID then
         C_SuperTrack.SetSuperTrackedQuestID(stop.questID)
+        if C_SuperTrack.GetSuperTrackedQuestID() == stop.questID then
+            route.previous.owned = stop.questID
+        end
     end
     RefreshMap()
     addon.RefreshArrow()
@@ -180,14 +188,14 @@ local function StartRoute(mapID, choices)
     local x, y
     if position then x, y = position:GetXY() end
     if C_Map.GetBestMapForUnit("player") ~= mapID or not IsCoordinate(x) or not IsCoordinate(y) then
-        addon.Say("Vuelve a la zona para iniciar la ruta.")
+        addon.Say(L("Return to the zone to start the route."))
         return
     end
     local stops = {}
     for _, stop in ipairs(ZoneQuests(mapID)) do
         if choices[stop.questID] then stops[#stops + 1] = stop end
     end
-    if #stops == 0 then addon.Say("Selecciona al menos una misión con destino en la zona."); return end
+    if #stops == 0 then addon.Say(L("Select at least one quest with a destination in this zone.")); return end
     RestoreTracking()
     route = {
         mapID = mapID, stops = OrderStops(mapID, stops, x, y), index = 1,
@@ -211,12 +219,12 @@ function addon.AddRouteControls(menu)
         local current, index = route, route.index
         local stop = current.stops[index]
         menu:CreateTitle(("%d/%d • %s"):format(index, #current.stops, stop.title))
-        menu:CreateButton("Saltar esta parada", function()
+        menu:CreateButton(L("Skip this stop"), function()
             if route ~= current or route.index ~= index then return end
             route.index = route.index + 1
             RefreshRoute()
         end)
-        menu:CreateButton("Terminar ruta", function()
+        menu:CreateButton(L("End route"), function()
             if route == current then addon.StopRoute() end
         end)
         return
@@ -225,12 +233,12 @@ function addon.AddRouteControls(menu)
     local mapID = C_Map.GetBestMapForUnit("player")
     local quests = mapID and ZoneQuests(mapID)
     if not quests or #quests == 0 then
-        menu:CreateTitle("Sin misiones con destino en esta zona")
+        menu:CreateTitle(L("No quests with destinations in this zone"))
         return
     end
     local choices = {}
-    menu:CreateButton("Iniciar ruta", function() StartRoute(mapID, choices) end)
-    menu:CreateTitle("Misiones de tu zona")
+    menu:CreateButton(L("Start route"), function() StartRoute(mapID, choices) end)
+    menu:CreateTitle(L("Quests in your zone"))
     for _, stop in ipairs(quests) do
         local id = stop.questID
         choices[id] = true
@@ -242,13 +250,13 @@ end
 function addon.OpenRouteMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
         menu:SetScrollMode(370)
-        menu:CreateTitle("Ruta de misiones")
+        menu:CreateTitle(L("Quest route"))
         addon.AddRouteControls(menu)
     end)
 end
 
 local function AttachToMap()
-    if mapFrame or not WorldMapFrame or not WorldMapFrame.GetCanvas then return end
+    if mapFrame or not addon.GetLanguage() or not WorldMapFrame or not WorldMapFrame.GetCanvas then return end
     mapFrame = WorldMapFrame
     local canvas = mapFrame:GetCanvas()
     overlay = CreateFrame("Frame", nil, canvas)
@@ -264,14 +272,14 @@ local function AttachToMap()
     button:SetSize(78, 23)
     button:SetPoint("BOTTOMLEFT", mapFrame:GetCanvasContainer(), "BOTTOMLEFT", 9, 9)
     button:SetFrameLevel(mapFrame:GetCanvasContainer():GetFrameLevel() + 30)
-    button:SetText("Ruta")
+    button:SetText(L("Route"))
     button:SetScript("OnClick", addon.OpenRouteMenu)
 end
 
 local driver = CreateFrame("Frame")
 for _, event in ipairs({
     "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN",
-    "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED",
+    "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "SUPER_TRACKING_CHANGED",
 }) do driver:RegisterEvent(event) end
 driver:SetScript("OnEvent", function(self, event)
     if event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD" then
