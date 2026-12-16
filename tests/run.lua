@@ -43,8 +43,6 @@ function methods:SetStatusBarTexture() self.fill = new("Texture", self) end
 function methods:GetStatusBarTexture() return self.fill end
 function methods:GetFrameLevel() return self.level or 1 end
 function methods:SetFrameLevel(value) self.level = value end
-function methods:CreateAnimationGroup() return new("AnimationGroup", self) end
-function methods:CreateAnimation() return new("Animation", self) end
 function methods:SetTexture(value) self.texture = value end
 function methods:SetPoint(...) self.point = {...} end
 function methods:GetFont() return "Example", 10 end
@@ -72,7 +70,7 @@ function methods:SetItemButtonTexture(value) self.icon = value end
 function methods:GenerateMenu() self.generated = true end
 for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetAllPoints",
     "ClearAllPoints", "SetColorTexture", "SetGradient", "SetBlendMode", "AddMaskTexture",
-    "SetOrientation", "SetTexCoord", "SetVertexColor", "SetToplevel", "SetLooping", "SetFromAlpha", "SetToAlpha", "SetDuration", "Play", "SetFontObject",
+    "SetOrientation", "SetTexCoord", "SetVertexColor", "SetToplevel", "SetFontObject",
     "SetHighlightFontObject", "CopyFontObject", "RegisterForClicks", "EnableMouseWheel", "StartMoving", "Raise", "SetNormalFontObject", "SetDisabledFontObject",
     "SetFont", "SetJustifyH",
     "SetMaxLines", "SetTextColor", "SetDefaultText", "SetValueStep", "SetObeyStepOnDrag",
@@ -244,6 +242,18 @@ MovimientoPorClicDB.barsPlayer, MovimientoPorClicDB.barsPlayerPower = true, true
 addon.RefreshBars()
 local arcs = visibleRows().player
 assert(arcs.health.side == "Izquierdo" and arcs.health.warning.alpha == 1, "Low health must warn")
+local clock, savedTime = 0, GetTime
+GetTime = function() return clock end
+local last
+for step = 0, 60 do
+    clock = step / 10
+    addon.barPulse:OnUpdate()
+    local alpha = arcs.health.alert.alpha
+    assert(alpha == arcs.power.alert.alpha, "Every bar must pulse together")
+    assert(alpha >= 0.29 and alpha <= 0.51 and math.abs(alpha - (last or alpha)) < 0.013, "The pulse must be slow")
+    last = alpha
+end
+GetTime = savedTime
 local flareAt = arcs.health.guide.value
 secret[200], secret[1000] = true, true
 addon.RefreshBars()

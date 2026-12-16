@@ -3,6 +3,7 @@ local media = "Interface\\AddOns\\MovimientoPorClic\\"
 local white = "Interface\\Buttons\\WHITE8X8"
 local interpolation = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
 local lowHealth = 0.35
+local pulseSeconds = 5
 local meters = {}
 
 -- Same geometry as arcs() in assets/generar_texturas.py; the shapes have 12 spare units above and below.
@@ -191,18 +192,18 @@ function addon.CreateMeter(parent, width, height, side)
     meter.warning:SetVertexColor(1, 0.12, 0.08)
     meter.warning:SetAlpha(0)
 
-    local pulse = meter.alert:CreateAnimationGroup()
-    pulse:SetLooping("BOUNCE")
-    local fade = pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(0.1)
-    fade:SetToAlpha(0.65)
-    fade:SetDuration(0.5)
-    pulse:Play()
-
     meters[#meters + 1] = meter
     ApplyEffects(meter)
     return meter
 end
+
+-- One clock for every bar: separate pulses drift apart and together look like fast flickering.
+local pulse = CreateFrame("Frame")
+pulse:SetScript("OnUpdate", function()
+    local alpha = 0.4 + 0.1 * math.sin(GetTime() * 2 * math.pi / pulseSeconds)
+    for _, meter in ipairs(meters) do meter.alert:SetAlpha(alpha) end
+end)
+addon.barPulse = pulse
 
 -- Forget the previous unit, so that the bar does not slide from its values.
 function addon.ResetMeter(meter)
