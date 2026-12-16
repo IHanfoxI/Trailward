@@ -40,14 +40,8 @@ for index = 0, 23 do
         y = direction and 2 or 0, direction = direction}
 end
 
-function addon.ApplyCompassLanguage()
-    for _, tick in ipairs(ticks) do
-        if tick.direction then tick.region:SetText(L(tick.direction)) end
-    end
-end
-
 local marker = compass:CreateTexture(nil, "OVERLAY")
-marker:SetTexture("Interface\\AddOns\\MovimientoPorClic\\Flecha")
+addon.compassMarker = marker
 marker:SetSize(22, 22)
 
 local label = compass:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -55,6 +49,18 @@ label:SetWidth(360)
 label:SetPoint("TOP", compass, "BOTTOM", 0, -1)
 label:SetWordWrap(false)
 label:SetTextColor(0.97, 0.88, 0.71)
+
+function addon.ApplyCompassLanguage()
+    for _, tick in ipairs(ticks) do
+        if tick.direction then
+            tick.region:SetFontObject(addon.Font("GameFontNormal"))
+            tick.region:SetTextColor(0.98, 0.88, 0.67)
+            tick.region:SetText(L(tick.direction))
+        end
+    end
+    label:SetFontObject(addon.Font("GameFontHighlight"))
+    label:SetTextColor(0.97, 0.88, 0.71)
+end
 
 local function Wrap(angle)
     return (angle + math.pi) % fullCircle - math.pi

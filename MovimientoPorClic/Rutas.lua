@@ -272,6 +272,7 @@ local function AttachToMap()
     button:SetSize(78, 23)
     button:SetPoint("BOTTOMLEFT", mapFrame:GetCanvasContainer(), "BOTTOMLEFT", 9, 9)
     button:SetFrameLevel(mapFrame:GetCanvasContainer():GetFrameLevel() + 30)
+    addon.ApplyButtonFont(button)
     button:SetText(L("Route"))
     button:SetScript("OnClick", addon.OpenRouteMenu)
 end

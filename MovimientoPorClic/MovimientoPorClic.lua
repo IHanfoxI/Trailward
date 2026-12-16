@@ -48,6 +48,8 @@ SlashCmdList.MOVIMIENTOPORCLIC = function(message)
         addon.ToggleBags()
     elseif command == "ruta" or command == "route" then
         addon.OpenRouteMenu(UIParent)
+    elseif command == "editar" or command == "edit" then
+        addon.OpenEditMode()
     elseif command == "barras" or command == "bars" or bars then
         addon.BarsCommand(bars or "")
     elseif command == "on" or command == "off" then

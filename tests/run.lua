@@ -11,6 +11,7 @@ CreateFrame = function(kind, name, parent, template) return new(kind, parent, te
 UIParent = new("Frame")
 function methods:CreateTexture() return new("Texture", self) end
 function methods:CreateFontString() return new("FontString", self) end
+function methods:CreateMaskTexture() return new("MaskTexture", self) end
 function methods:SetScript(event, callback) self[event] = callback end
 function methods:HookScript(event, callback)
     local first = self[event]
@@ -20,7 +21,10 @@ function methods:HookScript(event, callback)
     end
 end
 function methods:GetScript(event) return self[event] or function() end end
-function methods:RegisterEvent(event) self.registered[event] = true end
+function methods:RegisterEvent(event)
+    assert(event ~= "CURSOR_UPDATE", "WoW rejects this event and stops loading the file")
+    self.registered[event] = true
+end
 function methods:UnregisterEvent(event) self.registered[event] = nil end
 function methods:Hide() self.shown = false end
 function methods:Show() self.shown = true end
@@ -35,6 +39,14 @@ function methods:SetFormattedText(format, ...) self.text = string.format(format,
 function methods:SetValue(value) self.value = value end
 function methods:SetMinMaxValues(_, max) self.max = max end
 function methods:SetStatusBarColor(...) self.color = {...} end
+function methods:SetStatusBarTexture() self.fill = new("Texture", self) end
+function methods:GetStatusBarTexture() return self.fill end
+function methods:GetFrameLevel() return self.level or 1 end
+function methods:SetFrameLevel(value) self.level = value end
+function methods:CreateAnimationGroup() return new("AnimationGroup", self) end
+function methods:CreateAnimation() return new("Animation", self) end
+function methods:SetTexture(value) self.texture = value end
+function methods:SetPoint(...) self.point = {...} end
 function methods:GetFont() return "Example", 10 end
 function methods:SetupMenu(callback) self.menu = callback end
 function methods:SetChecked(value) self.checked = value end
@@ -45,6 +57,10 @@ function methods:GetCenter() return 0, 0 end
 function methods:GetEffectiveScale() return 1 end
 function methods:GetName() return self.name end
 function methods:GetHeight() return 800 end
+function methods:GetWidth() return 1400 end
+function methods:IsVisible()
+    return self.shown and (not self.parent or self.parent:IsVisible())
+end
 function methods:SetVerticalScroll(value) self.scroll = value end
 function methods:GetVerticalScroll() return self.scroll end
 function methods:SetBagID(value) self.bag = value end
@@ -54,9 +70,12 @@ function methods:SetHasItem(value) self.hasItem = value end
 function methods:HasItem() return self.hasItem end
 function methods:SetItemButtonTexture(value) self.icon = value end
 function methods:GenerateMenu() self.generated = true end
-for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetPoint", "SetAllPoints",
-    "ClearAllPoints", "SetColorTexture", "SetStatusBarTexture", "SetFont", "SetJustifyH",
-    "SetMaxLines", "SetTextColor", "SetTexture", "SetDefaultText", "SetValueStep", "SetObeyStepOnDrag",
+for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetAllPoints",
+    "ClearAllPoints", "SetColorTexture", "SetGradient", "SetBlendMode", "AddMaskTexture",
+    "SetOrientation", "SetTexCoord", "SetVertexColor", "SetToplevel", "SetLooping", "SetFromAlpha", "SetToAlpha", "SetDuration", "Play", "SetFontObject",
+    "SetHighlightFontObject", "CopyFontObject", "RegisterForClicks", "EnableMouseWheel", "StartMoving", "Raise", "SetNormalFontObject", "SetDisabledFontObject",
+    "SetFont", "SetJustifyH",
+    "SetMaxLines", "SetTextColor", "SetDefaultText", "SetValueStep", "SetObeyStepOnDrag",
     "SetWordWrap", "SetRotation", "SetScale", "SetMovable", "SetClampedToScreen", "RegisterForDrag",
     "EnableMouse", "SetFrameStrata", "SetBackdrop", "SetBackdropColor", "SetBackdropBorderColor",
     "SetScrollChild", "SetAutoFocus", "SyncAppearanceWithHasItem", "SetReadable", "UpdateQuestItem",
@@ -75,14 +94,20 @@ base.UnitFrame = new("Frame", base)
 base.UnitFrame.name = base.UnitFrame:CreateFontString()
 base.UnitFrame.healthBar = new("StatusBar", base.UnitFrame)
 local native = base.UnitFrame.healthBar
-local CVars = {nameplateShowEnemies = "0", autoInteract = "1", autoLootDefault = "0"}
+friendBase = new("Frame", UIParent)
+friendBase.UnitFrame = new("Frame", friendBase)
+friendBase.UnitFrame.name = friendBase.UnitFrame:CreateFontString()
+friendBase.UnitFrame.healthBar = new("StatusBar", friendBase.UnitFrame)
+local CVars = {nameplateShowEnemies = "0", nameplateShowFriendlyPlayers = "0", autoInteract = "1", autoLootDefault = "0"}
 local inRaid, engaged, lockedDown = false, false, false
 MovimientoPorClicDB = {}
 C_CVar = {
     GetCVar = function(key) return CVars[key] end,
     SetCVar = function(key, value) CVars[key] = value end,
 }
-C_NamePlate = {GetNamePlateForUnit = function(unit) if unit == "nameplate1" then return base end end}
+C_NamePlate = {GetNamePlateForUnit = function(unit) if unit == "nameplate1" then return base end
+    if unit == "party1" then return friendBase end
+end}
 UnitCanAttack = function(_, unit) return unit == "nameplate1" end
 UnitNameplateShowsWidgetsOnly = function() return false end
 UnitAffectingCombat = function() return engaged end
@@ -102,24 +127,53 @@ UnitInRaid = function() return 2 end
 GetNumSubgroupMembers = function() return 2 end
 GetNumGroupMembers = function() return 40 end
 PowerBarColor = {ENERGY = {r = 1, g = 1, b = 0}, RAGE = {r = 1, g = 0, b = 0}}
+UnitHealthPercent = function(unit, _, curve) return evaluate(curve, tokens[unit][1] / tokens[unit][2]) end
+UnitPowerPercent = function(unit, _, _, curve) return evaluate(curve, tokens[unit][3] / tokens[unit][4]) end
 wipe = function(table) for key in pairs(table) do table[key] = nil end end
+
+Enum = {}
+CreateColor = function(...) return {...} end
+CreateFont = function(name) _G[name] = new("Font", nil, nil, name) return _G[name] end
+for _, name in ipairs({"Normal", "NormalSmall", "NormalLarge", "Highlight", "HighlightSmall", "HighlightLarge",
+    "Disable", "DisableSmall"}) do CreateFont("GameFont" .. name) end
+local secret = {}
+issecretvalue = function(value) return secret[value] == true end
+C_CurveUtil = {CreateCurve = function()
+    local curve = {points = {}}
+    function curve:AddPoint(x, y) self.points[#self.points + 1] = {x, y} end
+    return curve
+end}
+function evaluate(curve, x)
+    for index = 2, #curve.points do
+        local a, b = curve.points[index - 1], curve.points[index]
+        if x <= b[1] then return a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1]) end
+    end
+end
 
 local locale = "enUS"
 GetLocale = function() return locale end
 local root = "MovimientoPorClic/"
 local addon = {Say = function() end}
-for _, name in ipairs({"Idioma.lua", "BarrasEnemigas.lua"}) do
+local languages = {"de", "es", "fr", "it", "ko", "pt", "ru", "zhCN", "zhTW"}
+assert(loadfile(root .. "Idioma.lua"))("MovimientoPorClic", addon)
+for _, key in ipairs(languages) do
+    assert(loadfile(root .. "Idiomas/" .. key .. ".lua"))("MovimientoPorClic", addon)
+end
+for _, name in ipairs({"Medidores.lua", "BarrasEnemigas.lua"}) do
     assert(loadfile(root .. name))("MovimientoPorClic", addon)
 end
 addon.InitializeLanguage()
-local driver = objects[#objects]
+local driver
+for _, frame in ipairs(objects) do
+    if frame.registered.NAME_PLATE_UNIT_ADDED then driver = frame end
+end
 driver:OnEvent("PLAYER_ENTERING_WORLD")
 assert(native.alpha == 1 and CVars.nameplateShowEnemies == "0")
 addon.BarsCommand("siempre")
 local enemy
 for _, frame in ipairs(objects) do if frame.parent == base and frame.health then enemy = frame end end
 assert(enemy.shown and native.alpha == 0 and CVars.nameplateShowEnemies == "1")
-assert(enemy.health.value == 700 and enemy.power.shown and enemy.power.value == 50)
+assert(enemy.health.bar.value == 700 and enemy.power.shown and enemy.power.bar.value == 50)
 assert(not enemy.healthText.shown)
 for _, mode in ipairs({"numero", "porcentaje", "ambos", "off"}) do
     MovimientoPorClicDB.enemyHealthText = mode
@@ -141,7 +195,7 @@ assert(CVars.nameplateShowEnemies == "0")
 local function visibleRows()
     local rows = {}
     for _, frame in ipairs(objects) do
-        if frame.parent == UIParent and frame.health and frame.shown then rows[frame.name.text] = frame end
+        if frame.health and frame.unit and frame.parent ~= base and frame.parent ~= friendBase and frame.shown then rows[frame.unit] = frame end
     end
     return rows
 end
@@ -149,17 +203,19 @@ assert(not next(visibleRows()))
 MovimientoPorClicDB.barsGroup = true
 addon.RefreshBars()
 local rows = visibleRows()
-assert(rows.party1.power.shown and rows.party1.power.color[1] == 1)
+assert(rows.party1.power.shown and rows.party1.power.bar.color[1] == 1)
 assert(not rows.party2.power.shown and not rows.player)
 assert(rows.party1.healthText.text == "444  ·  50%")
 MovimientoPorClicDB.barsPlayer = true
 MovimientoPorClicDB.barsGroupPower = false
 addon.RefreshBars()
 rows = visibleRows()
-assert(rows.player.power.shown and rows.player.power.color[2] == 1 and not rows.party1.power.shown)
+assert(rows.player.power.shown and rows.player.power.bar.color[2] == 1 and not rows.party1.power.shown)
 tokens.player[1], tokens.player[3], tokens.player[5] = 500, 17, "RAGE"
 driver:OnUpdate(0.25)
-assert(rows.player.health.value == 500 and rows.player.power.value == 17 and rows.player.power.color[2] == 0)
+assert(rows.player.health.bar.color[2] > rows.player.health.bar.color[1], "Player health must be green")
+assert(rows.player.healthText.text == "500  ·  50%" and rows.player.powerText.text == "17")
+assert(rows.player.health.bar.value == 500 and rows.player.power.bar.value == 17 and rows.player.power.bar.color[2] == 0)
 inRaid = true
 for index = 1, 40 do tokens["raid" .. index] = tokens.party1 end
 driver:OnEvent("GROUP_ROSTER_UPDATE")
@@ -177,6 +233,67 @@ addon.RefreshBars()
 assert(not next(visibleRows()))
 
 
+MovimientoPorClicDB.playerBarSize = 9000
+assert(addon.ReadPlayerBar("playerBarSize") == 180 and addon.ReadPlayerBar("playerArcDistance") == 205)
+addon.ApplyPlayerBars()
+
+-- Player styles
+inRaid = false
+tokens.player[1] = 200
+MovimientoPorClicDB.barsPlayer, MovimientoPorClicDB.barsPlayerPower = true, true
+addon.RefreshBars()
+local arcs = visibleRows().player
+assert(arcs.health.side == "Izquierdo" and arcs.health.warning.alpha == 1, "Low health must warn")
+local flareAt = arcs.health.guide.value
+secret[200], secret[1000] = true, true
+addon.RefreshBars()
+assert(math.abs(arcs.health.guide.value - flareAt) < 0.3 and arcs.health.warning.alpha == 1 and arcs.health.flare.shown,
+    "Protected health must place the flare and the warning through curves")
+secret = {}
+for _, style in ipairs({"above", "below"}) do
+    MovimientoPorClicDB.playerBarStyle = style
+    MovimientoPorClicDB.playerHealthText = "porcentaje"
+    addon.RefreshBars()
+    addon.ApplyPlayerBars()
+    local row = visibleRows().player
+    assert(row ~= arcs and not arcs.shown and not row.health.side and row.healthText.text == "20%")
+    assert(math.abs(row.point[5] * 1.8 - (style == "above" and 130 or -205)) < 0.01)
+end
+for _, effect in ipairs({"barFlare", "barGlow", "barLowHealth", "barTrail", "barSmooth"}) do
+    MovimientoPorClicDB[effect] = false
+end
+addon.ApplyBarEffects()
+local plain = visibleRows().player.health
+assert(not plain.flare.shown and not plain.glow[1].shown and not plain.alert.shown and plain.trail.fill.alpha == 0)
+MovimientoPorClicDB.barsPlayer = false
+
+-- Places
+MovimientoPorClicDB.barsGroup, MovimientoPorClicDB.groupPlace = true, "above"
+MovimientoPorClicDB.groupHealthText = "numero"
+lockedDown = true
+addon.ApplyBarPlaces()
+assert(CVars.nameplateShowFriendlyPlayers == "0", "Nameplate settings must wait for combat to end")
+lockedDown = false
+driver:OnEvent("PLAYER_REGEN_ENABLED")
+assert(CVars.nameplateShowFriendlyPlayers == "1" and not next(visibleRows()))
+local friend
+for _, frame in ipairs(objects) do if frame.parent == friendBase and frame.health then friend = frame end end
+assert(friend.shown and friend.healthText.text == "444" and friendBase.UnitFrame.healthBar.alpha == 0)
+MovimientoPorClicDB.groupPlace = "list"
+addon.ApplyBarPlaces()
+assert(visibleRows().party1 and not friend.shown and friendBase.UnitFrame.healthBar.alpha == 1)
+assert(CVars.nameplateShowFriendlyPlayers == "0", "The addon must undo the nameplate setting it changed")
+MovimientoPorClicDB.barsGroup = false
+MovimientoPorClicDB.enemyPlace, MovimientoPorClicDB.enemyHealthText = "list", "ambos"
+driver:OnEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+addon.BarsCommand("always")
+assert(visibleRows().nameplate1.healthText.text == "700  ·  70%" and not enemy.shown and native.alpha == 1)
+addon.BarsCommand("off")
+assert(not next(visibleRows()))
+addon.ToggleListHandle("enemy")
+addon.ResetList("enemy")
+MovimientoPorClicDB = {}
+addon.ApplyBarEffects()
 print("Enemy, party, raid, and player bars")
 
 local function fire(event, ...)
@@ -250,7 +367,10 @@ local function menu()
     function rootMenu:CreateCheckbox() end
     function rootMenu:CreateDivider() end
     function rootMenu:SetScrollMode() end
-    function rootMenu:CreateRadio(_, read, write, key) self.radios[key] = {read = read, write = write} end
+    function rootMenu:CreateRadio(_, read, write, key)
+        self.radios[key] = {read = read, write = write}
+        return {AddInitializer = function() end}
+    end
     return rootMenu
 end
 MenuUtil = {CreateContextMenu = function(_, generator)
@@ -259,7 +379,7 @@ MenuUtil = {CreateContextMenu = function(_, generator)
 end}
 Menu = {ModifyMenu = function() end}
 EventRegistry = {RegisterCallback = function() end}
-local categories, opened = {}, nil
+local categories = {}
 local function register(frame, label)
     local category = {frame = frame, label = label, GetID = function(self) return self.label end}
     categories[label] = category
@@ -268,9 +388,8 @@ end
 Settings = {
     RegisterCanvasLayoutCategory = register,
     RegisterAddOnCategory = function() end,
-    RegisterCanvasLayoutSubcategory = function(_, frame, label) return register(frame, label) end,
-    OpenToCategory = function(label) opened = label end,
 }
+SettingsPanel = {Close = function() end}
 
 Enum = {
     BagIndex = {Keyring = -1, Characterbanktab = -2, Backpack = 0, Bag_4 = 4,
@@ -305,28 +424,62 @@ C_Container = {
 local reloads = 0
 ReloadUI = function() reloads = reloads + 1 end
 
-for _, file in ipairs({"MovimientoPorClic", "Brujula", "Misiones", "Rutas", "Mochila", "Opciones"}) do load(file) end
+for _, file in ipairs({"MovimientoPorClic", "Brujula", "Misiones", "Rutas", "Mochila", "Opciones", "Edicion"}) do load(file) end
 locale = "esMX"
-MovimientoPorClicDB = {initialized = true, bagFavorites = {[33] = true}}
+MovimientoPorClicDB = {initialized = true, bagFavorites = {[33] = true}, autoSortBags = true}
 fire("ADDON_LOADED", "UnrelatedAddon")
 assert(next(categories) == nil)
 fire("ADDON_LOADED", "MovimientoPorClic")
 assert(addon.GetLanguage() == "es" and addon.GetLanguagePreference() == "auto")
 assert(find("Button", "Misiones") and find("FontString", "NO"))
-assert(categories["Barras de vida"] and categories["Navegación"] and categories["Mochila"])
+assert(categories.Trailward and not find("Button", "Cerrar"))
+find("Button", "Abrir ajustes"):OnClick()
+local window = find("Button", "Cerrar").parent
+assert(window.shown)
+find("Button", "Cerrar"):OnClick()
+assert(not window.shown)
 SlashCmdList.MOVIMIENTOPORCLIC("options")
-assert(opened == "Trailward")
+assert(window.shown)
 
-local function dropdownAt(index)
+local function option(caption, position)
     for _, frame in ipairs(objects) do
-        if frame.kind == "DropdownButton" then
-            index = index - 1
-            if index == 0 then return frame end
+        if frame.kind == "CheckButton" and frame.parent.label and frame.parent.label.text == caption then
+            position = (position or 1) - 1
+            if position == 0 then return frame end
         end
     end
 end
+local arrowOption = option("Mostrar la flecha de misiones")
+local sortOption = option("Ordenar las bolsas al abrir la mochila y al recoger botín")
+local moveOption = option("Moverme con clic derecho")
+assert(arrowOption.checked and sortOption.checked and moveOption.checked,
+    "Active settings must look active the first time the window opens")
+arrowOption:OnClick()
+sortOption:OnClick()
+moveOption:OnClick()
+assert(MovimientoPorClicDB.questArrow == false and MovimientoPorClicDB.autoSortBags == false
+    and CVars.autoInteract == "0", "One click must turn an active setting off")
+assert(not arrowOption.checked and not sortOption.checked and not moveOption.checked)
+arrowOption:OnClick()
+moveOption:OnClick()
+assert(MovimientoPorClicDB.questArrow and CVars.autoInteract == "1")
+
+local designs = 0
+for _, frame in ipairs(objects) do
+    if frame.design then
+        designs = designs + 1
+        frame:OnClick()
+        local texture = addon.compassMarker.texture
+        local file = assert(io.open((texture:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/")) .. ".tga", "rb"), texture)
+        file:close()
+        assert(MovimientoPorClicDB.arrowDesign == frame.design)
+    end
+end
+assert(designs == 11, "The classic arrow and ten races")
+print("Settings window opens in sync and turns options off")
+
 local languageMenu = menu()
-dropdownAt(1).menu(nil, languageMenu)
+window.language.menu(nil, languageMenu)
 assert(languageMenu.radios.auto.read("auto"))
 languageMenu.radios.en.write("en")
 assert(MovimientoPorClicDB.language == nil and reloads == 0)
@@ -352,35 +505,97 @@ MovimientoPorClicDB.language = "invalid"
 locale = "esES"
 addon.InitializeLanguage()
 assert(addon.GetLanguage() == "es")
-locale = "ptBR"
+for client, key in pairs({ptBR = "pt", deDE = "de", frFR = "fr", itIT = "it", ruRU = "ru", koKR = "ko",
+    zhCN = "zhCN", zhTW = "zhTW", enGB = "en"}) do
+    locale = client
+    addon.InitializeLanguage()
+    assert(addon.GetLanguage() == key)
+    assert(addon.Font("GameFontNormal") == "GameFontNormal")
+end
+locale = "enUS"
+MovimientoPorClicDB.language = "ko"
 addon.InitializeLanguage()
-assert(addon.GetLanguage() == "en")
+assert(addon.GetLanguage() == "en", "A language without its font must not be used")
+MovimientoPorClicDB.language = "de"
+addon.InitializeLanguage()
+assert(addon.GetLanguage() == "de" and addon.L("Close") == "Schließen")
+MovimientoPorClicDB.language = nil
+addon.InitializeLanguage()
 print("Locale, settings initialization, language apply, and command aliases")
 
-local barsPage = categories["Barras de vida"].frame
-barsPage:OnShow()
-local resourceOptions = {}
-local groupOption
+local resourceOption = "Incluir barra de maná, energía u otro recurso"
+local playerResource, groupResource = option(resourceOption, 1), option(resourceOption, 2)
+assert(playerResource.enabled == false and groupResource.enabled == false)
+option("Mostrar sus barras de vida"):OnClick()
+assert(groupResource.enabled and not playerResource.enabled)
 for _, frame in ipairs(objects) do
-    if frame.kind == "FontString" and frame.text == "Incluir barra de maná, energía u otro recurso" then
-        resourceOptions[#resourceOptions + 1] = frame.parent
-    elseif frame.kind == "FontString" and frame.text == "Mostrar sus barras de vida a la izquierda" then
-        groupOption = frame.parent
+    if frame.kind == "DropdownButton" then
+        local choices = menu()
+        frame.menu(nil, choices)
+        if choices.radios.ambos then
+            choices.radios.porcentaje.write("porcentaje")
+            assert(choices.radios.porcentaje.read("porcentaje"))
+        end
     end
 end
-assert(#resourceOptions == 2 and not resourceOptions[1].enabled and not resourceOptions[2].enabled)
-groupOption:SetChecked(true)
-groupOption:OnClick()
-assert(resourceOptions[1].enabled and not resourceOptions[2].enabled)
-local healthMenu = menu()
-dropdownAt(3).menu(nil, healthMenu)
-healthMenu.radios.ambos.write("ambos")
-assert(healthMenu.radios.ambos.read("ambos") and MovimientoPorClicDB.enemyHealthText == "ambos")
+for _, key in ipairs({"playerHealthText", "groupHealthText", "enemyHealthText"}) do
+    assert(MovimientoPorClicDB[key] == "porcentaje", "Each kind of bar must have its own text")
+end
 SlashCmdList.MOVIMIENTOPORCLIC("bars combat")
 assert(MovimientoPorClicDB.barras == "combate")
 SlashCmdList.MOVIMIENTOPORCLIC("barras off")
 assert(MovimientoPorClicDB.barras == "off")
 print("Health bar menu dependencies and legacy and English slash commands")
+
+-- Edit mode
+local cursorX, cursorY = 0, 0
+GetCursorPosition = function() return cursorX, cursorY end
+addon.ResetPlayerBars()
+MovimientoPorClicDB.barsPlayer = false
+SlashCmdList.MOVIMIENTOPORCLIC("edit")
+local toolbar
+for _, frame in ipairs(objects) do if frame.name == "TrailwardEditMode" then toolbar = frame end end
+toolbar:OnUpdate()
+local function handle(piece)
+    for _, frame in ipairs(objects) do if frame.piece == piece then return frame end end
+end
+assert(toolbar.shown and handle("health").shown and handle("power").shown and not handle("row").shown,
+    "Edit mode must show the bars even when they are off")
+handle("health"):OnDragStart()
+cursorX, cursorY = -52, 33
+toolbar:OnUpdate()
+handle("health"):OnDragStop()
+local x, y = addon.PlayerOffset("health")
+assert(x == -55 and y == 30, "Dragging must follow the cursor and snap to the grid")
+x, y = addon.PlayerOffset("power")
+assert(x == 55 and y == 30, "The other arc must mirror it")
+local arc = addon.PlayerPiece("health")
+assert(arc.point[4] == -260 and arc.point[5] == 30)
+cursorX = 500
+toolbar:OnUpdate()
+assert(addon.PlayerOffset("health") == -55, "A released bar must stay")
+handle("power"):OnMouseWheel(1)
+assert(MovimientoPorClicDB.playerBarSize == 105)
+handle("health"):OnClick("RightButton")
+assert(addon.PlayerOffset("health") == 0 and MovimientoPorClicDB.playerHealthOffset == nil)
+fire("PLAYER_REGEN_DISABLED")
+assert(not toolbar.shown, "Combat must end edit mode")
+toolbar:OnHide()
+assert(not addon.PlayerPiece("health"):IsVisible())
+lockedDown = true
+assert(addon.OpenEditMode() == false and not toolbar.shown)
+lockedDown = false
+local returned = false
+queued = {}
+addon.OpenEditMode(function() returned = true end)
+toolbar:Hide()
+toolbar:OnHide()
+assert(not returned and #queued == 1, "Settings must reopen after Escape has finished")
+queued[1]()
+assert(returned)
+queued = {}
+MovimientoPorClicDB.playerBarSize = nil
+print("Edit mode")
 
 addon.RefreshArrow()
 assert(find("FontString", "Quest A"), "A zero-size map must not report arrival")
@@ -483,3 +698,29 @@ alt = true
 visibleItem(33):OnClick("LeftButton")
 assert(MovimientoPorClicDB.bagFavorites[33] == nil and not visibleItem(33))
 print("Bag boundaries, free-space count, favoriting, and accent-insensitive search")
+
+-- Every text in the code must be in every language, with the same placeholders.
+for _, name in ipairs({"MovimientoPorClic", "BarrasEnemigas", "Misiones", "Rutas", "Mochila", "Opciones", "Edicion"}) do
+    local file = assert(io.open(root .. name .. ".lua", "rb"))
+    local source = file:read("*a")
+    file:close()
+    for text in source:gmatch('%f[%w]L%("([^"]+)"%)') do
+        for _, key in ipairs(languages) do
+            assert(addon.locales[key][text], key .. " is missing: " .. text)
+        end
+    end
+end
+for _, key in ipairs(languages) do
+    for text, value in pairs(addon.locales[key]) do
+        assert(addon.locales.es[text], key .. " has an extra text: " .. text)
+        assert(text:gsub("[^%%]*(%%?%a?)[^%%]*", "%1") == value:gsub("[^%%]*(%%?%a?)[^%%]*", "%1") or not text:find("%%"),
+            key .. " has other placeholders: " .. text)
+    end
+end
+
+-- Every file in the .toc must exist.
+for line in io.lines(root .. "MovimientoPorClic.toc") do
+    local name = line:match("^([%w\\]+%.lua)")
+    if name then assert(io.open(root .. name:gsub("\\", "/"), "rb"), name):close() end
+end
+print("Complete languages and addon files")

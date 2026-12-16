@@ -229,7 +229,7 @@ local function CreateWindow()
         end
     end)
 
-    local title = header:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local title = header:CreateFontString(nil, "ARTWORK", addon.Font("GameFontNormalLarge"))
     title:SetPoint("LEFT", 1, 0)
     title:SetText(L("Categorized backpack"))
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
@@ -243,9 +243,9 @@ local function CreateWindow()
     content:SetSize(width - 36, 1)
     scroll:SetScrollChild(content)
     for index in ipairs(groups) do
-        headings[index] = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        headings[index] = content:CreateFontString(nil, "ARTWORK", addon.Font("GameFontNormal"))
     end
-    empty = content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    empty = content:CreateFontString(nil, "ARTWORK", addon.Font("GameFontHighlight"))
     empty:SetPoint("TOPLEFT", 3, -8)
 
     search = CreateFrame("EditBox", nil, window, "SearchBoxTemplate")
@@ -260,7 +260,7 @@ local function CreateWindow()
     favoritesOnly = CreateFrame("CheckButton", nil, window, "UICheckButtonTemplate")
     favoritesOnly:SetSize(23, 23)
     favoritesOnly:SetPoint("LEFT", search, "RIGHT", 13, 0)
-    local favoriteLabel = favoritesOnly:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local favoriteLabel = favoritesOnly:CreateFontString(nil, "ARTWORK", addon.Font("GameFontHighlightSmall"))
     favoriteLabel:SetPoint("LEFT", favoritesOnly, "RIGHT", 3, 0)
     favoriteLabel:SetText(L("Favorites only"))
     favoritesOnly:SetScript("OnClick", function()
@@ -269,11 +269,12 @@ local function CreateWindow()
         Refresh()
     end)
 
-    space = window:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    space = window:CreateFontString(nil, "ARTWORK", addon.Font("GameFontHighlightSmall"))
     space:SetPoint("BOTTOMLEFT", 14, 14)
     sortButton = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
     sortButton:SetSize(106, 22)
     sortButton:SetPoint("BOTTOMRIGHT", -12, 9)
+    addon.ApplyButtonFont(sortButton)
     sortButton:SetText(L("Sort now"))
     sortButton:SetScript("OnClick", function()
         if CanSort() then C_Container.SortBags() end
@@ -363,7 +364,7 @@ end, addon)
 local events = CreateFrame("Frame")
 for _, event in ipairs({
     "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "ITEM_LOCK_CHANGED",
-    "GET_ITEM_INFO_RECEIVED", "UNIT_QUEST_LOG_CHANGED", "CURSOR_UPDATE", "CURRENT_SPELL_CAST_CHANGED",
+    "GET_ITEM_INFO_RECEIVED", "UNIT_QUEST_LOG_CHANGED", "CURSOR_CHANGED", "CURRENT_SPELL_CAST_CHANGED",
     "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "LOOT_OPENED", "LOOT_CLOSED",
     "TRADE_SHOW", "TRADE_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "DISPLAY_SIZE_CHANGED",
     "PLAYER_ENTERING_WORLD", "UPDATE_BINDINGS",

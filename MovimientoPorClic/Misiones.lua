@@ -78,7 +78,6 @@ arrow:SetPoint("TOP", UIParent, "TOP", 0, -52)
 arrow:EnableMouse(false)
 arrow:Hide()
 local pointer = arrow:CreateTexture(nil, "ARTWORK")
-pointer:SetTexture("Interface\\AddOns\\MovimientoPorClic\\Flecha")
 pointer:SetSize(54, 54)
 pointer:SetPoint("TOP")
 local label = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -202,6 +201,40 @@ local function PickDestination(map, x, y)
     end
 end
 
+-- The classic arrow and one for each race of WoW Forever.
+addon.arrowDesigns = {
+    {key = "classic", name = "Classic"},
+    {key = "human", name = "Human", file = "Humano"},
+    {key = "dwarf", name = "Dwarf", file = "Enano"},
+    {key = "nightelf", name = "Night Elf", file = "ElfoNoche"},
+    {key = "gnome", name = "Gnome", file = "Gnomo"},
+    {key = "highorder", name = "High Order Skyborne", file = "AltaOrden"},
+    {key = "orc", name = "Orc", file = "Orco"},
+    {key = "undead", name = "Undead", file = "NoMuerto"},
+    {key = "tauren", name = "Tauren", file = "Tauren"},
+    {key = "troll", name = "Troll", file = "Trol"},
+    {key = "windshaper", name = "Windshaper Skyborne", file = "Formavientos"},
+}
+
+function addon.ReadArrowDesign()
+    local saved = MovimientoPorClicDB and MovimientoPorClicDB.arrowDesign
+    for _, design in ipairs(addon.arrowDesigns) do
+        if design.key == saved then return design end
+    end
+    return addon.arrowDesigns[1]
+end
+
+function addon.ArrowTexture(design)
+    return "Interface\\AddOns\\MovimientoPorClic\\" .. (design.file and "Flechas\\" .. design.file or "Flecha")
+end
+
+function addon.ApplyArrowDesign()
+    local texture = addon.ArrowTexture(addon.ReadArrowDesign())
+    pointer:SetTexture(texture)
+    addon.compassMarker:SetTexture(texture)
+    if marker then marker.icon:SetTexture(texture) end
+end
+
 local function DrawWorldMarker(db, active)
     local anchor
     if db and db.questWorldMarker and active and not editing then
@@ -219,11 +252,10 @@ local function DrawWorldMarker(db, active)
         marker = CreateFrame("Frame", nil, UIParent)
         marker:SetSize(35, 35)
         marker:SetFrameStrata("LOW")
-        local icon = marker:CreateTexture(nil, "ARTWORK")
-        icon:SetAllPoints()
-        icon:SetTexture("Interface\\AddOns\\MovimientoPorClic\\Flecha")
-        icon:SetVertexColor(1, 0.9, 0.62)
-        icon:SetRotation(math.pi)
+        marker.icon = marker:CreateTexture(nil, "ARTWORK")
+        marker.icon:SetAllPoints()
+        marker.icon:SetRotation(math.pi)
+        addon.ApplyArrowDesign()
     end
     if anchor ~= markerAnchor then
         marker:ClearAllPoints()
@@ -241,7 +273,7 @@ local function FormatDistance(yards, imperial)
         return ("%d %s"):format(math.floor(distance + 0.5), imperial and "yd" or "m")
     end
     local formatted = ("%.1f %s"):format(distance / perLargeUnit, imperial and "mi" or "km")
-    if addon.GetLanguage() == "es" then formatted = formatted:gsub("%.", ",") end
+    if addon.UsesDecimalComma() then formatted = formatted:gsub("%.", ",") end
     return formatted
 end
 
@@ -390,8 +422,15 @@ done:SetPoint("TOPLEFT", arrow, "TOP", 36, -16)
 done:Hide()
 
 function addon.ApplyNavigationLanguage()
-    choose:SetText(L("Quests"))
-    done:SetText(L("Done"))
+    addon.ApplyArrowDesign()
+    label:SetFontObject(addon.Font("GameFontHighlight"))
+    label:SetTextColor(0.97, 0.88, 0.71)
+    progress:SetFontObject(addon.Font("GameFontHighlightSmall"))
+    progress:SetTextColor(1, 0.8, 0.43)
+    for button, text in pairs({[choose] = "Quests", [done] = "Done"}) do
+        addon.ApplyButtonFont(button)
+        button:SetText(L(text))
+    end
 end
 
 function addon.ToggleNavigationPreview(onFinish)
