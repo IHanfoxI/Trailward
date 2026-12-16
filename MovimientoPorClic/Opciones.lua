@@ -226,28 +226,54 @@ end)
 openBags:SetPoint("TOPLEFT", 18, -215)
 Note(bags, -249, "En la mochila de Trailward, usa Alt + clic izquierdo para cambiar un favorito.")
 
-local enemies, enemiesRefresh = Page("Enemigos",
-    "Visibilidad de las barras sobre el nombre", "Ability_Warrior_Challange", -264)
-Heading(enemies, -80, "Barras de vida y recurso")
-local modes = {
+local function Dropdown(page, refresh, y, options, read, write)
+    local control = CreateFrame("DropdownButton", nil, page, "WowStyle1DropdownTemplate")
+    control:SetPoint("TOPLEFT", 17, y)
+    control:SetWidth(220)
+    control:SetDefaultText(options[1].label)
+    control:SetupMenu(function(_, menu)
+        for _, option in ipairs(options) do
+            menu:CreateRadio(option.label, function(value) return read() == value end, write, option.key)
+        end
+    end)
+    refresh[#refresh + 1] = function() control:GenerateMenu() end
+end
+
+local bars, barsRefresh = Page("Barras de vida",
+    "Enemigos, compañeros y personaje propio", "Ability_Warrior_Challange", -264)
+Heading(bars, -80, "Enemigos · Visibilidad sobre el nombre")
+Dropdown(bars, barsRefresh, -101, {
     {key = "off", label = "Desactivadas"},
     {key = "siempre", label = "Siempre visibles"},
     {key = "combate", label = "Solo en combate contigo"},
-}
-local visibility = CreateFrame("DropdownButton", nil, enemies, "WowStyle1DropdownTemplate")
-visibility:SetPoint("TOPLEFT", 17, -106)
-visibility:SetWidth(220)
-visibility:SetDefaultText("Desactivadas")
-local function IsSelected(value)
-    return (MovimientoPorClicDB and MovimientoPorClicDB.barras or "off") == value
+}, function() return MovimientoPorClicDB and MovimientoPorClicDB.barras or "off" end, addon.BarsCommand)
+Heading(bars, -145, "Enemigos · Texto de vida")
+Dropdown(bars, barsRefresh, -166, {
+    {key = "off", label = "Sin texto"},
+    {key = "numero", label = "Número"},
+    {key = "porcentaje", label = "Porcentaje"},
+    {key = "ambos", label = "Número y porcentaje"},
+}, function() return MovimientoPorClicDB and MovimientoPorClicDB.enemyHealthText or "off" end,
+    function(value)
+        MovimientoPorClicDB.enemyHealthText = value
+        addon.RefreshBars()
+    end)
+
+local function ResourceToggle(y, key)
+    Choice(bars, barsRefresh, y, "Incluir barra de maná, energía u otro recurso",
+        function() return MovimientoPorClicDB[key] ~= false end,
+        function(value)
+            MovimientoPorClicDB[key] = value == true
+            addon.RefreshBars()
+        end)
 end
-visibility:SetupMenu(function(_, menu)
-    for _, mode in ipairs(modes) do
-        menu:CreateRadio(mode.label, IsSelected, addon.BarsCommand, mode.key)
-    end
-end)
-enemiesRefresh[#enemiesRefresh + 1] = function() visibility:GenerateMenu() end
-Note(enemies, -143, "En modo de combate, la barra aparece al atacar o recibir ataques de ese enemigo.")
+
+Heading(bars, -214, "Compañeros de grupo o banda")
+Toggle(bars, barsRefresh, -234, "Mostrar sus barras de vida a la izquierda", "barsGroup", addon.RefreshBars)
+ResourceToggle(-264, "barsGroupPower")
+Heading(bars, -310, "Personaje propio")
+Toggle(bars, barsRefresh, -330, "Mostrar mi barra de vida en el centro inferior", "barsPlayer", addon.RefreshBars)
+ResourceToggle(-360, "barsPlayerPower")
 
 function addon.OpenOptions()
     Settings.OpenToCategory(category:GetID())
