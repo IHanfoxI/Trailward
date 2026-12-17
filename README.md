@@ -1,58 +1,85 @@
-<img src="assets/Trailward-logo-dorado.png" alt="Trailward logo, a dark compass with a gold arrow and a pink gem" width="104">
+<div align="center">
 
-# Trailward
+<img src="assets/Trailward-logo-dorado.png" alt="Trailward logo, a dark compass with a gold arrow and a pink gem" width="120">
 
-[Leer en español](README.es.md)
+# 🧭 Trailward
 
-Plan quest routes, follow your next objective with an arrow or compass, and open your categorized backpack with **B**.
+**Plan quest routes, follow your next objective with an arrow or compass, and open your categorized backpack with B.**
 
-**World of Warcraft Forever 1.60.1 · Interface in every game language**
+[![WoW Forever](https://img.shields.io/badge/WoW_Forever-1.60.1-E8B923?style=for-the-badge&labelColor=1a1a1f)](https://github.com/IHanfoxI/Trailward/releases/latest)
+[![Languages](https://img.shields.io/badge/Languages-9-E0457B?style=for-the-badge&labelColor=1a1a1f)](MovimientoPorClic/Idiomas)
+[![Lua](https://img.shields.io/badge/Lua-5.1-3B82F6?style=for-the-badge&logo=lua&logoColor=white&labelColor=1a1a1f)](tests/run.lua)
+[![License](https://img.shields.io/badge/License-Free_to_use-22C55E?style=for-the-badge&labelColor=1a1a1f)](LICENSE)
 
-[Download the latest release](https://github.com/IHanfoxI/Trailward/releases/latest) · [CurseForge project](https://www.curseforge.com/wow/addons/trailward)
+[🇬🇧 English](README.md) · [🇪🇸 Español](README.es.md)
 
-## Installation
+### [⬇️ Download the latest release](https://github.com/IHanfoxI/Trailward/releases/latest) &nbsp;·&nbsp; [🔥 CurseForge project](https://www.curseforge.com/wow/addons/trailward)
+
+<img src="assets/capturas/ajustes.png" alt="Trailward settings window" width="560">
+
+</div>
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><img src="assets/capturas/barras-arcos.png" alt="Health and resource arcs beside the character" width="420"><br><b>🟢🟡 Health and resource arcs</b></td>
+<td align="center"><img src="assets/capturas/flecha-mision.png" alt="Quest arrow with distance and progress" width="300"><br><b>🏹 Quest arrow</b></td>
+</tr>
+</table>
+</div>
+
+---
+
+## 💾 Installation
 
 1. On the [latest release page](https://github.com/IHanfoxI/Trailward/releases/latest), download `Trailward-<version>.zip` under **Assets**.
 2. Extract the `MovimientoPorClic` folder into `World of Warcraft/_forever_/Interface/AddOns/`. The `MovimientoPorClic.toc` file should be directly inside that folder.
 3. Close WoW completely, reopen it, and type `/trailward`.
 
-## Quick start
+> [!TIP]
+> The folder keeps its original name, `MovimientoPorClic`, so existing settings are preserved.
 
-| Task | Where to find it |
+## 🚀 Quick start
+
+| 🎯 Task | 📍 Where to find it |
 | --- | --- |
-| Plan a quest route | Open the world map, click **Route**, select quests in your zone, and click **Start route**. You can also type `/trailward route`. |
-| Move or resize the arrow and compass | Open `/trailward` and select **Navigation**. Use the **-** and **+** size buttons or click **Preview and move** to reposition them. |
-| Open the categorized backpack | Type `/trailward bags`. To use **B**, enable **Open the categorized backpack with B** under **Backpack**. |
-| View favorites | **Alt + left-click** an item to favorite it and select **Favorites only** in Trailward's backpack. |
-| Change the language | At the bottom left of the `/trailward` window, choose a language and click **Apply and reload UI**. **Game language** follows your client. Languages whose letters your client cannot draw are not listed. |
+| 🗺️ Plan a quest route | Open the world map, click **Route**, select quests in your zone, and click **Start route**. You can also type `/trailward route`. |
+| 🏹 Move or resize the arrow and compass | Open `/trailward` and select **Navigation**. Use the **-** and **+** size buttons or click **Preview and move** to reposition them. |
+| 🎒 Open the categorized backpack | Type `/trailward bags`. To use **B**, enable **Open the categorized backpack with B** under **Backpack**. |
+| ⭐ View favorites | **Alt + left-click** an item to favorite it and select **Favorites only** in Trailward's backpack. |
+| 🌍 Change the language | At the bottom left of the `/trailward` window, choose a language and click **Apply and reload UI**. **Game language** follows your client. Languages whose letters your client cannot draw are not listed. |
 
-## Features
+## ✨ Features
 
-### Navigation
+### 🧭 Navigation
 
-- Trailward orders the quest stops in your zone and numbers them on the map. The arrow shows quest progress and advances when you finish the objective or turn in the quest, depending on the stop.
-- Choose the classic arrow or one of ten designs, one for each race.
-- Use a movable arrow, a horizontal compass, and a world marker when WoW provides a tracking point.
-- Distances are shown in meters and kilometers by default, with yards and miles available in settings.
+- 🔢 Trailward orders the quest stops in your zone and numbers them on the map. The arrow shows quest progress and advances when you finish the objective or turn in the quest, depending on the stop.
+- 🎨 Choose the classic arrow or one of ten designs, one for each race.
+- 🧲 Use a movable arrow, a horizontal compass, and a world marker when WoW provides a tracking point.
+- 📏 Distances are shown in meters and kilometers by default, with yards and miles available in settings.
 
-### Inventory
+### 🎒 Inventory
 
-- Browse gear, consumables, quest items, materials, recipes, and more. Filter by item name or category and save favorites.
-- Enable WoW's built-in bag sorting when you open the backpack or finish looting. An optional warning appears when your general bags have three or fewer free slots.
+- 🗂️ Browse gear, consumables, quest items, materials, recipes, and more. Filter by item name or category and save favorites.
+- 🧹 Enable WoW's built-in bag sorting when you open the backpack or finish looting. An optional warning appears when your general bags have three or fewer free slots.
 
-### Movement and combat
+### ⚔️ Movement and combat
 
-- Enable right-click movement and auto-loot from Trailward's settings.
-- Optionally accept and turn in quests when talking to quest givers. Paid turn-ins and reward choices are handled manually. Hold **Shift** when starting a conversation to handle it yourself.
-- Show your own health and resource as arcs beside your character, a bar above it, or a fixed bar at the bottom.
-- Show the bars of teammates and enemies above them or in a movable list, set independently. Each can display the number, percentage, both, or no text.
-- Move your own bars with the mouse in edit mode: open it from **Your character** or type `/trailward edit`.
-- Turn each bar effect on or off: tip flare, glow, smooth movement, health loss trail, and low-health pulse.
+- 🖱️ Enable right-click movement and auto-loot from Trailward's settings.
+- 📜 Optionally accept and turn in quests when talking to quest givers. Paid turn-ins and reward choices are handled manually. Hold **Shift** when starting a conversation to handle it yourself.
+- ❤️ Show your own health and resource as arcs beside your character, a bar above it, or a fixed bar at the bottom.
+- 👥 Show the bars of teammates and enemies above them or in a movable list, set independently. Each can display the number, percentage, both, or no text.
+- ✋ Move your own bars with the mouse in edit mode: open it from **Your character** or type `/trailward edit`.
+- 💫 Turn each bar effect on or off: tip flare, glow, smooth movement, health loss trail, and low-health pulse.
 
-## Internal tests
+## 🧪 Internal tests
 
 Run `lua tests/run.lua` from the repository root with Lua 5.1. The tests simulate the WoW API.
 
-## License
+## 📄 License
 
 You may download, install, and use Trailward free of charge in WoW. **Diego Calderón Carvajal** reserves all other rights. [Read the license](LICENSE).
