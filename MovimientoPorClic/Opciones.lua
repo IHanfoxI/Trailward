@@ -424,6 +424,18 @@ local function BuildEnemyBars()
             MovimientoPorClicDB.killHint = value
             addon.RefreshBars()
         end)
+    Choice(page, L("Show my effects on my target"),
+        function() return MovimientoPorClicDB.targetEffects ~= false end,
+        function(value)
+            MovimientoPorClicDB.targetEffects = value
+            addon.RefreshBars()
+        end)
+    Choice(page, L("In a group, outline enemies attacking me or about to"),
+        function() return MovimientoPorClicDB.threatBorder ~= false end,
+        function(value)
+            MovimientoPorClicDB.threatBorder = value
+            addon.RefreshBars()
+        end)
     ListButtons(page, "enemy")
 end
 

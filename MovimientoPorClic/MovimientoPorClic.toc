@@ -22,6 +22,7 @@ MovimientoPorClic.lua
 Medidores.lua
 BarrasEnemigas.lua
 Remate.lua
+Efectos.lua
 Brujula.lua
 Misiones.lua
 Rutas.lua

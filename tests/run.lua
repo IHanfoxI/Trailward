@@ -44,6 +44,8 @@ function methods:GetStatusBarTexture() return self.fill end
 function methods:GetFrameLevel() return self.level or 1 end
 function methods:SetFrameLevel(value) self.level = value end
 function methods:SetTexture(value) self.texture = value end
+function methods:SetCooldown(start, duration) self.cooldown = {start, duration} end
+function methods:SetColorTexture(...) self.color = {...} end
 function methods:SetPoint(...) self.point = {...} end
 function methods:GetFont() return "Example", 10 end
 function methods:SetupMenu(callback) self.menu = callback end
@@ -69,7 +71,7 @@ function methods:HasItem() return self.hasItem end
 function methods:SetItemButtonTexture(value) self.icon = value end
 function methods:GenerateMenu() self.generated = true end
 for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetAllPoints",
-    "ClearAllPoints", "SetColorTexture", "SetGradient", "SetBlendMode", "AddMaskTexture",
+    "ClearAllPoints", "SetDrawEdge", "SetGradient", "SetBlendMode", "AddMaskTexture",
     "SetOrientation", "SetTexCoord", "SetVertexColor", "SetToplevel", "SetFontObject",
     "SetHighlightFontObject", "CopyFontObject", "RegisterForClicks", "EnableMouseWheel", "StartMoving", "Raise", "SetNormalFontObject", "SetDisabledFontObject",
     "SetFont", "SetJustifyH",
@@ -157,7 +159,7 @@ assert(loadfile(root .. "Idioma.lua"))("MovimientoPorClic", addon)
 for _, key in ipairs(languages) do
     assert(loadfile(root .. "Idiomas/" .. key .. ".lua"))("MovimientoPorClic", addon)
 end
-for _, name in ipairs({"Medidores.lua", "BarrasEnemigas.lua", "Remate.lua"}) do
+for _, name in ipairs({"Medidores.lua", "BarrasEnemigas.lua", "Remate.lua", "Efectos.lua"}) do
     assert(loadfile(root .. name))("MovimientoPorClic", addon)
 end
 addon.InitializeLanguage()
@@ -315,10 +317,9 @@ GetSpellInfo = function(spell)
     local name = spellNames[spell] or spell
     if knownRanks[name] then return name, nil, nil, nil, nil, nil, knownRanks[name] end
 end
-GetSpellDescription = function(id)
-    return ({[8412] = "Blasts the enemy for 431 to 509 Fire damage.",
-        [11300] = "Finishing move that causes damage per combo point:\n 1 point  : 245-355 damage\n 2 points: 430-540 damage"})[id]
-end
+descriptions = {[8412] = "Blasts the enemy for 431 to 509 Fire damage.",
+    [11300] = "Finishing move that causes damage per combo point:\n 1 point  : 245-355 damage\n 2 points: 430-540 damage"}
+GetSpellDescription = function(id) return descriptions[id] end
 GetComboPoints = function() return comboPoints end
 local plainIsUnit = UnitIsUnit
 UnitIsUnit = function(unit, reference)
@@ -358,6 +359,86 @@ assert(kill.shown and kill.value == 280)
 addon.RecordKillHit("Judgement of Command", 500)
 addon.RefreshBars()
 assert(kill.value == 500, "Another seal starts over")
+class = "WARRIOR"
+spellNames[78], spellNames[5308] = "Heroic Strike", "Execute"
+knownRanks["Heroic Strike"] = 78
+descriptions = {[78] = "A strong attack that increases melee damage by 11.",
+    [5308] = "Attempt to finish off a wounded foe, causing 125 damage and converting each extra point of rage into 3 additional damage. Only usable on enemies that have less than 20% health."}
+addon.RefreshBars()
+assert(kill.shown and kill.value == 11, "Before Execute, warriors fall back to Heroic Strike")
+knownRanks.Execute = 5308
+tokens.player[3] = 10
+addon.RefreshBars()
+assert(not kill.shown, "Execute needs its rage")
+tokens.player[3] = 35
+addon.RefreshBars()
+assert(kill.value == 185 and not kill.ticks[1].shown, "Execute adds the damage of the extra rage")
+tokens.player[3] = 65
+addon.RefreshBars()
+assert(kill.value == 200, "Execute only kills below 20%")
+addon.RecordKillHit("Execute", 40)
+addon.RefreshBars()
+assert(kill.value == 200, "Execute hits vary with rage, so they are not learned")
+class = "DRUID"
+spellNames[22568], spellNames[5176] = "Ferocious Bite", "Wrath"
+knownRanks["Ferocious Bite"], knownRanks.Wrath = 22568, 5176
+descriptions[5176] = "Causes 13 to 16 Nature damage to the target."
+addon.RefreshBars()
+assert(kill.value == 13, "Druids out of cat form use Wrath")
+local plainPowerType = UnitPowerType
+UnitPowerType = function() return 3, "ENERGY" end
+comboPoints = 0
+addon.RefreshBars()
+assert(not kill.shown, "In cat form, Wrath does not apply")
+UnitPowerType = plainPowerType
+tokens.player[3] = 17
+local auras = {{icon = 136118, applications = 3, duration = 15, expirationTime = 20},
+    {icon = 135817, applications = 0, duration = 0, expirationTime = 0}}
+C_UnitAuras = {GetAuraDataByIndex = function(unit, index, filter)
+    assert(filter == "HARMFUL|PLAYER", "Only the player's own effects")
+    return unit == "nameplate1" and auras[index] or nil
+end}
+addon.RefreshBars()
+local effects = enemy.effects
+assert(effects[1].shown and effects[1].texture.texture == 136118 and effects[1].count.text == 3)
+assert(effects[1].cooldown.cooldown[1] == 5 and effects[1].cooldown.cooldown[2] == 15)
+assert(effects[2].shown and effects[2].count.text == "" and not effects[2].cooldown.shown and not effects[3])
+auras[2] = nil
+addon.RefreshBars()
+assert(effects[1].shown and not effects[2].shown)
+MovimientoPorClicDB.targetEffects = false
+addon.RefreshBars()
+assert(not effects[1].shown)
+MovimientoPorClicDB.targetEffects = nil
+local threat, grouped = 3, false
+local plainThreat = UnitThreatSituation
+UnitThreatSituation = function() return threat end
+IsInGroup = function() return grouped end
+addon.RefreshBars()
+assert(not enemy.health.threat, "Alone, the enemy always attacks the player")
+grouped = true
+addon.RefreshBars()
+assert(enemy.health.threat.shown and enemy.health.threat.color[2] == 0.15, "Red when it attacks the player")
+threat = 1
+addon.RefreshBars()
+assert(enemy.health.threat.color[2] == 0.6, "Orange when the player is about to pull it")
+threat = 0
+addon.RefreshBars()
+assert(not enemy.health.threat.shown)
+threat = 3
+MovimientoPorClicDB.threatBorder = false
+addon.RefreshBars()
+assert(not enemy.health.threat.shown)
+UnitThreatSituation, IsInGroup = plainThreat, nil
+engaged = true
+UnitThreatSituation = function() end
+addon.BarsCommand("combate")
+assert(enemy.shown, "In combat, the target gets its bar even when threat is hidden")
+target = nil
+addon.RefreshBars()
+assert(not enemy.shown, "Other enemies still need threat or to be attacking the player")
+target, engaged, UnitThreatSituation = "nameplate1", false, plainThreat
+addon.BarsCommand("siempre")
 MovimientoPorClicDB.killHint = false
 addon.RefreshBars()
 assert(not kill.shown)
@@ -368,7 +449,7 @@ assert(not kill.shown, "Only the target gets the band")
 UnitIsUnit = plainIsUnit
 addon.BarsCommand("off")
 MovimientoPorClicDB = {}
-print("Kill zone and cast marks on the target")
+print("Kill zone, cast marks, my effects, and threat outline on the target")
 
 local function fire(event, ...)
     for _, frame in ipairs(objects) do

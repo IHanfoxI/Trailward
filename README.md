@@ -73,7 +73,8 @@
 - 📜 Optionally accept and turn in quests when talking to quest givers. Paid turn-ins and reward choices are handled manually. Hold **Shift** when starting a conversation to handle it yourself.
 - ❤️ Show your own health and resource as arcs beside your character, a bar above it, or a fixed bar at the bottom.
 - 👥 Show the bars of teammates and enemies above them or in a movable list, set independently. Each can display the number, percentage, both, or no text.
-- 🎯 On your target's bar, a gold band marks the health your class's finishing ability takes in one cast (Eviscerate, Judgement, Execute, Fire Blast…). It lights up when that cast kills, and thin marks count the casts still needed. Combo-point finishers follow your current points. The damage comes from your own recent hits, or from the tooltip until you have landed one.
+- 🎯 On your target's bar, a gold band marks the health your class's finishing ability takes in one cast (Eviscerate, Judgement, Execute, Fire Blast…). It lights up when that cast kills, and thin marks count the casts still needed. Combo-point finishers follow your current points, Execute adds your extra rage and stops at 20%, and until a class learns its finisher a basic attack is used (Heroic Strike, Fireball, Shadow Bolt, Lightning Bolt, Smite, Wrath). The damage comes from your own recent hits, or from the tooltip until you have landed one.
+- 🧪 Your own effects on the target (Corruption, Rend, Sunder Armor, Serpent Sting…) appear as up to four icons with their time left and stacks. In a group, an enemy that attacks you gets a red outline, and an orange one when you are about to pull it. Both can be turned off under **Enemies**.
 - ✋ Move your own bars with the mouse in edit mode: open it from **Your character** or type `/trailward edit`.
 - 💫 Turn each bar effect on or off: tip flare, glow, smooth movement, health loss trail, and low-health pulse.
 

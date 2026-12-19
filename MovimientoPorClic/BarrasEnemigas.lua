@@ -70,6 +70,8 @@ end
 local function Engaged(unit)
     if Public(UnitAffectingCombat("player")) ~= true then return false end
     if type(Public(UnitThreatSituation("player", unit))) == "number" then return true end
+    -- Threat can be hidden, and a pulled enemy may chase a pet: the target always counts.
+    if Public(UnitIsUnit(unit, "target")) == true then return true end
     return Public(UnitAffectingCombat(unit)) == true
         and Public(UnitIsUnit(unit .. "target", "player")) == true
 end
@@ -117,6 +119,28 @@ local function ReadPowerCurve(unit, powerType, curve)
     return UnitPowerPercent(unit, powerType, false, curve)
 end
 
+-- WoW's threat states: 1 about to pull it, 2 and 3 it attacks the player.
+local threatColors = {[1] = {1, 0.6, 0.1}, [2] = {1, 0.15, 0.1}, [3] = {1, 0.15, 0.1}}
+
+-- An outline outside the black border, so it still shows against a red bar.
+local function PaintThreat(meter, unit)
+    local db = MovimientoPorClicDB
+    local status = db.threatBorder ~= false and meter.border and IsInGroup and IsInGroup()
+        and Public(UnitCanAttack("player", unit)) == true and Public(UnitThreatSituation("player", unit))
+    local color = threatColors[status]
+    if not color then
+        if meter.threat then meter.threat:Hide() end
+        return
+    end
+    if not meter.threat then
+        meter.threat = meter:CreateTexture(nil, "BACKGROUND", nil, -1)
+        meter.threat:SetPoint("TOPLEFT", -3, 3)
+        meter.threat:SetPoint("BOTTOMRIGHT", 3, -3)
+    end
+    meter.threat:SetColorTexture(color[1], color[2], color[3], 1)
+    meter.threat:Show()
+end
+
 local function UpdateBars(frame, unit, entry, healthFormat, allowPower)
     local maximum, health = UnitHealthMax(unit), UnitHealth(unit)
     if type(maximum) ~= "number" or type(health) ~= "number" or Public(maximum) == 0 then
@@ -129,6 +153,8 @@ local function UpdateBars(frame, unit, entry, healthFormat, allowPower)
     end
     addon.SetMeter(frame.health, health, maximum, true, ReadHealthCurve, unit)
     if addon.UpdateKill then addon.UpdateKill(frame.health, unit, health, maximum) end
+    if addon.UpdateEffects then addon.UpdateEffects(frame, unit) end
+    PaintThreat(frame.health, unit)
     UpdateHealthText(frame.healthText, unit, healthFormat, health, maximum)
 
     local showPower = false
@@ -223,6 +249,7 @@ end
 
 local function CreateRow(parent, color)
     local row = CreateFrame("Frame", nil, parent)
+    row.listRow = true
     row:SetSize(rowWidth, 27)
     row:Hide()
     row.health = addon.CreateMeter(row, rowWidth, 22)

@@ -5,18 +5,22 @@ local samplesKept, maxMeshHits = 5, 8
 local lastPoints = 0
 local pulsing = {}
 
--- One finishing ability per class, by its first rank. combo: the damage depends on combo points.
+-- Each class's abilities by their first rank, best first: the first one learned is used, so low
+-- levels fall back to a basic attack. combo: the damage depends on combo points. power: only in
+-- the form with that power type (druids). execute: Execute's damage grows with rage and it only
+-- works below 20% health, so it is worked out from the tooltip instead of learned.
 local abilities = {
-    ROGUE = {id = 2098, combo = true},    -- Eviscerate
-    DRUID = {id = 22568, combo = true},   -- Ferocious Bite
-    PALADIN = {id = 20271},               -- Judgement: its tooltip has no numbers, so it is learned from hits
-    WARRIOR = {id = 5308},                -- Execute
-    MAGE = {id = 2136},                   -- Fire Blast
-    WARLOCK = {id = 17877},               -- Shadowburn
-    SHAMAN = {id = 8042},                 -- Earth Shock
-    HUNTER = {id = 3044},                 -- Arcane Shot
-    PRIEST = {id = 8092},                 -- Mind Blast
+    ROGUE = {{id = 2098, combo = true}},                         -- Eviscerate
+    DRUID = {{id = 22568, combo = true, power = 3}, {id = 5176, power = 0}}, -- Ferocious Bite, Wrath
+    PALADIN = {{id = 20271}},                                    -- Judgement: learned, its tooltip has no numbers
+    WARRIOR = {{id = 5308, execute = true}, {id = 78}},          -- Execute, Heroic Strike
+    MAGE = {{id = 2136}, {id = 133}},                            -- Fire Blast, Fireball
+    WARLOCK = {{id = 17877}, {id = 5676}, {id = 686}},           -- Shadowburn, Searing Pain, Shadow Bolt
+    SHAMAN = {{id = 8042}, {id = 403}},                          -- Earth Shock, Lightning Bolt
+    HUNTER = {{id = 3044}},                                      -- Arcane Shot
+    PRIEST = {{id = 8092}, {id = 585}},                          -- Mind Blast, Smite
 }
+local executeShare, executeCost = 0.2, 15
 
 local function SpellInfo(spell)
     if C_Spell and C_Spell.GetSpellInfo then
@@ -31,13 +35,15 @@ end
 -- The class's ability and the id of its highest known rank, or nothing if it is not learned yet.
 local function Current()
     local _, class = UnitClass("player")
-    local entry = abilities[class]
-    if not entry then return end
-    entry.name = entry.name or SpellInfo(entry.id)
-    if not entry.name then return end
-    local _, known = SpellInfo(entry.name)
-    if not known or (IsPlayerSpell and not IsPlayerSpell(known)) then return end
-    return entry, known
+    local power = Public(UnitPowerType("player"))
+    for _, entry in ipairs(abilities[class] or {}) do
+        entry.name = entry.name or SpellInfo(entry.id)
+        local known = entry.name and select(2, SpellInfo(entry.name))
+        if known and (not IsPlayerSpell or IsPlayerSpell(known))
+            and (not entry.power or entry.power == power) then
+            return entry, known
+        end
+    end
 end
 
 local function Points()
@@ -71,6 +77,13 @@ end
 local function Damage()
     local entry, known = Current()
     if not entry then return end
+    if entry.execute then
+        -- Base damage, then damage for each point of rage above the cost.
+        local base, perRage = Description(known):match("(%d+)%D+(%d+)")
+        local rage = Public(UnitPower("player", 1))
+        if not base or type(rage) ~= "number" or rage < executeCost then return end
+        return tonumber(base) + tonumber(perRage) * (rage - executeCost), entry
+    end
     local points = entry.combo and Points() or 0
     if entry.combo and points < 1 then return end
     local saved = MovimientoPorClicDB.killSamples and MovimientoPorClicDB.killSamples[entry.id]
@@ -83,7 +96,7 @@ end
 
 function addon.RecordKillHit(spellName, amount)
     local db, entry = MovimientoPorClicDB, Current()
-    if not db or not entry or not entry.name or type(spellName) ~= "string"
+    if not db or not entry or entry.execute or type(spellName) ~= "string"
         or not spellName:find(entry.name, 1, true) then return end
     local points = entry.combo and lastPoints or 0
     if entry.combo and points < 1 then return end
@@ -153,19 +166,22 @@ function addon.UpdateKill(meter, unit, health, maximum)
         end
         return
     end
+    local current, limit = Public(health), Public(maximum)
+    local known = current and limit and limit > 0
+    -- Execute cannot be cast above 20%, so it only kills below that too.
+    -- shortcut: with protected health the cap is skipped, upgrade with a curve if that shows up.
+    if entry.execute and known then damage = math.min(damage, limit * executeShare) end
     local kill = Parts(meter)
     kill:SetMinMaxValues(0, maximum)
     kill:SetValue(damage)
     kill:Show()
-    local current, limit = Public(health), Public(maximum)
-    local known = current and limit and limit > 0
     local ready = known and current <= damage
     kill:SetStatusBarColor(1, 0.82, 0.25, ready and 0.45 or 0.16)
     pulsing[kill] = ready or nil
     if not ready then kill:SetAlpha(1) end
 
-    -- Finishers need combo points between casts, so counting casts only fits the others.
-    local hits = known and not entry.combo and math.ceil(current / damage) or 0
+    -- Finishers need combo points or rage between casts, so counting casts only fits the others.
+    local hits = known and not entry.combo and not entry.execute and math.ceil(current / damage) or 0
     local marks = hits <= maxMeshHits and math.max(0, hits - 2) or 0
     local width = meter:GetWidth()
     for index = 1, math.max(marks, #kill.ticks) do

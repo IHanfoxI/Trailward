@@ -151,6 +151,7 @@ local function DrawFlat(meter, track, core, warning, height)
     border:SetPoint("TOPLEFT", -1, 1)
     border:SetPoint("BOTTOMRIGHT", 1, -1)
     border:SetColorTexture(0, 0, 0, 0.9)
+    meter.border = border
     local above, below = Layer(meter.bar, "BACKGROUND", 0, "ADD"), Layer(meter.bar, "BACKGROUND", 0, "ADD")
     above:SetPoint("BOTTOMLEFT", meter.fill, "TOPLEFT", 0, 1)
     above:SetPoint("BOTTOMRIGHT", meter.fill, "TOPRIGHT", 0, 1)
