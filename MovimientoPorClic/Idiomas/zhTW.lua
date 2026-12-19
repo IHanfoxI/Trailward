@@ -75,6 +75,7 @@ addon.locales.zhTW = {
     ["Light trail when losing health"] = "失去生命值時的亮色殘影",
     ["List position"] = "清單位置",
     ["Map pin"] = "地圖標記",
+    ["Mark what my finishing ability takes from my target"] = "標記我的終結技能能打掉目標多少生命",
     ["Materials"] = "材料",
     ["Move arcs together: off"] = "同時移動兩側弧形條：關",
     ["Move arcs together: on"] = "同時移動兩側弧形條：開",

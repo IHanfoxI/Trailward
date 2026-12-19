@@ -75,6 +75,7 @@ addon.locales.ru = {
     ["Light trail when losing health"] = "Светлый след при потере здоровья",
     ["List position"] = "Положение списка",
     ["Map pin"] = "Метка на карте",
+    ["Mark what my finishing ability takes from my target"] = "Отмечать, сколько снимет с цели моя добивающая способность",
     ["Materials"] = "Материалы",
     ["Move arcs together: off"] = "Двигать дуги вместе: выкл.",
     ["Move arcs together: on"] = "Двигать дуги вместе: вкл.",

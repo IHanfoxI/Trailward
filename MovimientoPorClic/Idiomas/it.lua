@@ -75,6 +75,7 @@ addon.locales.it = {
     ["Light trail when losing health"] = "Scia chiara quando perdi salute",
     ["List position"] = "Posizione della lista",
     ["Map pin"] = "Segnaposto della mappa",
+    ["Mark what my finishing ability takes from my target"] = "Segna quanto la mia abilità finale toglie al mio bersaglio",
     ["Materials"] = "Materiali",
     ["Move arcs together: off"] = "Sposta gli archi insieme: no",
     ["Move arcs together: on"] = "Sposta gli archi insieme: sì",

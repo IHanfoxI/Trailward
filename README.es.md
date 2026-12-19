@@ -73,6 +73,7 @@
 - 📜 Acepta y entrega misiones automáticamente al hablar con un personaje. Las entregas con costo y las elecciones de recompensa se resuelven manualmente. Mantén **Mayús** al iniciar el diálogo para gestionarlo tú.
 - ❤️ Muestra tu vida y recurso como arcos a los lados del personaje, una barra sobre él o una barra fija abajo.
 - 👥 Muestra las barras de compañeros y enemigos sobre ellos o en una lista que puedes mover, por separado. Cada una puede mostrar número, porcentaje, ambos o ningún texto.
+- 🎯 En la barra de tu objetivo, una franja dorada marca la vida que quita en un lanzamiento la habilidad de remate de tu clase (Eviscerar, Sentencia, Ejecutar, Explosión de fuego…). Se ilumina cuando ese lanzamiento lo mata, y unas marcas finas cuentan los lanzamientos que faltan. Los remates con puntos de combo siguen tus puntos actuales. El daño sale de tus propios golpes recientes, o del tooltip hasta que hayas acertado uno.
 - ✋ Mueve tus barras con el ratón en el modo edición: ábrelo en **Personaje propio** o escribe `/trailward editar`.
 - 💫 Activa o desactiva cada efecto: destello en la punta, brillo, movimiento suave, estela al perder vida y pulso con poca vida.
 

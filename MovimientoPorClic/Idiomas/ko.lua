@@ -75,6 +75,7 @@ addon.locales.ko = {
     ["Light trail when losing health"] = "생명력을 잃을 때 밝은 잔상",
     ["List position"] = "목록 위치",
     ["Map pin"] = "지도 핀",
+    ["Mark what my finishing ability takes from my target"] = "마무리 기술이 대상에게 주는 피해 표시",
     ["Materials"] = "재료",
     ["Move arcs together: off"] = "호를 함께 이동: 끔",
     ["Move arcs together: on"] = "호를 함께 이동: 켬",

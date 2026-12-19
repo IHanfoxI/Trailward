@@ -75,6 +75,7 @@ addon.locales.pt = {
     ["Light trail when losing health"] = "Rastro claro ao perder vida",
     ["List position"] = "Posição da lista",
     ["Map pin"] = "Marcador do mapa",
+    ["Mark what my finishing ability takes from my target"] = "Marcar o que minha habilidade de finalização tira do meu alvo",
     ["Materials"] = "Materiais",
     ["Move arcs together: off"] = "Mover os arcos juntos: não",
     ["Move arcs together: on"] = "Mover os arcos juntos: sim",

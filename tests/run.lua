@@ -157,7 +157,7 @@ assert(loadfile(root .. "Idioma.lua"))("MovimientoPorClic", addon)
 for _, key in ipairs(languages) do
     assert(loadfile(root .. "Idiomas/" .. key .. ".lua"))("MovimientoPorClic", addon)
 end
-for _, name in ipairs({"Medidores.lua", "BarrasEnemigas.lua"}) do
+for _, name in ipairs({"Medidores.lua", "BarrasEnemigas.lua", "Remate.lua"}) do
     assert(loadfile(root .. name))("MovimientoPorClic", addon)
 end
 addon.InitializeLanguage()
@@ -305,6 +305,70 @@ addon.ResetList("enemy")
 MovimientoPorClicDB = {}
 addon.ApplyBarEffects()
 print("Enemy, party, raid, and player bars")
+
+-- Kill zone on the target's bar
+local class, comboPoints, target = "MAGE", 0, "nameplate1"
+UnitClass = function() return "Class", class end
+local spellNames = {[2136] = "Fire Blast", [2098] = "Eviscerate", [20271] = "Judgement"}
+local knownRanks = {["Fire Blast"] = 8412, Eviscerate = 11300, Judgement = 20271}
+GetSpellInfo = function(spell)
+    local name = spellNames[spell] or spell
+    if knownRanks[name] then return name, nil, nil, nil, nil, nil, knownRanks[name] end
+end
+GetSpellDescription = function(id)
+    return ({[8412] = "Blasts the enemy for 431 to 509 Fire damage.",
+        [11300] = "Finishing move that causes damage per combo point:\n 1 point  : 245-355 damage\n 2 points: 430-540 damage"})[id]
+end
+GetComboPoints = function() return comboPoints end
+local plainIsUnit = UnitIsUnit
+UnitIsUnit = function(unit, reference)
+    if reference == "target" then return unit == target end
+    return plainIsUnit(unit, reference)
+end
+tokens.nameplate1[1] = 700
+addon.BarsCommand("siempre")
+local kill = enemy.health.kill
+assert(kill and kill.shown and kill.value == 431 and kill.color[4] == 0.16, "Fire Blast must mark its lowest damage")
+tokens.nameplate1[1] = 400
+addon.RefreshBars()
+assert(kill.color[4] == 0.45, "The band must brighten when one cast kills")
+tokens.nameplate1[1] = 700
+addon.RecordKillHit("Fire Blast", 200)
+addon.RefreshBars()
+assert(kill.value == 200 and kill.ticks[2].shown and not kill.ticks[3], "One mark for each further cast")
+assert(kill.ticks[1].point[4] == 1400 * 2 * 200 / 1000)
+secret[700], secret[1000] = true, true
+addon.RefreshBars()
+assert(kill.shown and kill.value == 200 and kill.color[4] == 0.16 and kill.alpha == 1 and not kill.ticks[1].shown,
+    "Protected health keeps the band but not the marks")
+secret = {}
+class = "ROGUE"
+addon.RefreshBars()
+assert(not kill.shown, "Without combo points there is nothing to mark")
+comboPoints = 2
+addon.RefreshBars()
+assert(kill.shown and kill.value == 430 and not kill.ticks[1].shown)
+class = "PALADIN"
+addon.RefreshBars()
+assert(not kill.shown, "Judgement has no tooltip damage until it is learned")
+addon.RecordKillHit("Judgement of Righteousness", 300)
+addon.RecordKillHit("Judgement of Righteousness", 280)
+addon.RefreshBars()
+assert(kill.shown and kill.value == 280)
+addon.RecordKillHit("Judgement of Command", 500)
+addon.RefreshBars()
+assert(kill.value == 500, "Another seal starts over")
+MovimientoPorClicDB.killHint = false
+addon.RefreshBars()
+assert(not kill.shown)
+MovimientoPorClicDB.killHint = nil
+target = nil
+addon.RefreshBars()
+assert(not kill.shown, "Only the target gets the band")
+UnitIsUnit = plainIsUnit
+addon.BarsCommand("off")
+MovimientoPorClicDB = {}
+print("Kill zone and cast marks on the target")
 
 local function fire(event, ...)
     for _, frame in ipairs(objects) do

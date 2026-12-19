@@ -128,6 +128,7 @@ local function UpdateBars(frame, unit, entry, healthFormat, allowPower)
         addon.ResetMeter(frame.power)
     end
     addon.SetMeter(frame.health, health, maximum, true, ReadHealthCurve, unit)
+    if addon.UpdateKill then addon.UpdateKill(frame.health, unit, health, maximum) end
     UpdateHealthText(frame.healthText, unit, healthFormat, health, maximum)
 
     local showPower = false

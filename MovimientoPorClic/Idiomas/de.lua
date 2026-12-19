@@ -75,6 +75,7 @@ addon.locales.de = {
     ["Light trail when losing health"] = "Helle Spur bei Gesundheitsverlust",
     ["List position"] = "Position der Liste",
     ["Map pin"] = "Kartenmarkierung",
+    ["Mark what my finishing ability takes from my target"] = "Markieren, was meine Abschlussfähigkeit meinem Ziel nimmt",
     ["Materials"] = "Materialien",
     ["Move arcs together: off"] = "Bögen gemeinsam bewegen: aus",
     ["Move arcs together: on"] = "Bögen gemeinsam bewegen: an",

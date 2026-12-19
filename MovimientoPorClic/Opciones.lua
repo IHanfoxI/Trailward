@@ -418,6 +418,12 @@ local function BuildEnemyBars()
     }, function() return MovimientoPorClicDB.barras or "off" end, addon.BarsCommand)
     PlaceDropdown(page, "enemyPlace", "above")
     HealthTextDropdown(page, "enemyHealthText", "off")
+    Choice(page, L("Mark what my finishing ability takes from my target"),
+        function() return MovimientoPorClicDB.killHint ~= false end,
+        function(value)
+            MovimientoPorClicDB.killHint = value
+            addon.RefreshBars()
+        end)
     ListButtons(page, "enemy")
 end
 

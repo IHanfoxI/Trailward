@@ -75,6 +75,7 @@ addon.locales.fr = {
     ["Light trail when losing health"] = "Traînée claire lors d'une perte de vie",
     ["List position"] = "Position de la liste",
     ["Map pin"] = "Repère de carte",
+    ["Mark what my finishing ability takes from my target"] = "Marquer ce que ma technique de grâce retire à ma cible",
     ["Materials"] = "Matériaux",
     ["Move arcs together: off"] = "Déplacer les arcs ensemble : non",
     ["Move arcs together: on"] = "Déplacer les arcs ensemble : oui",
