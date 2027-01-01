@@ -30,6 +30,9 @@
 <td align="center"><img src="assets/capturas/flecha-mision.png" alt="Flecha de misión con distancia y progreso" width="230"><br><b>🏹 Flecha de misión</b></td>
 </tr>
 <tr>
+<td align="center" colspan="2"><img src="assets/capturas/barra-enemigo.png" alt="Barra de vida de un enemigo con marco de bronce y medallón de nivel" width="293"><br><b>❤️ Barra de vida sobre cada enemigo</b></td>
+</tr>
+<tr>
 <td align="center" colspan="2"><img src="assets/capturas/barra-xp.png" alt="Barra de experiencia con un tramo dorado fuerte y otro tenue" width="760"><br><b>✨ Experiencia de tus misiones en la barra de XP</b><br><b>Dorado fuerte:</b> lo que ganarás al entregar las misiones ya completadas.<br><b>Dorado tenue:</b> lo que darán las misiones que aún no terminas.</td>
 </tr>
 </table>
