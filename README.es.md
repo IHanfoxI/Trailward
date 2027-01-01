@@ -74,9 +74,9 @@
 - ❤️ Muestra tu vida y recurso como arcos a los lados del personaje, una barra sobre él o una barra fija abajo.
 - 👥 Muestra las barras de compañeros y enemigos sobre ellos o en una lista que puedes mover, por separado. Cada una puede mostrar número, porcentaje, ambos o ningún texto.
 - 🎯 En la barra de tu objetivo, una franja dorada marca la vida que quita en un lanzamiento la habilidad de remate de tu clase (Eviscerar, Sentencia, Ejecutar, Explosión de fuego…). Se ilumina cuando ese lanzamiento lo mata, y unas marcas finas cuentan los lanzamientos que faltan. Los remates con puntos de combo siguen tus puntos actuales, Ejecutar suma tu ira extra y se limita al 20 %, y hasta que la clase aprende su remate se usa un ataque básico (Golpe heroico, Bola de Fuego, Descarga de las Sombras, Descarga de relámpagos, Castigo, Cólera). El daño sale de tus propios golpes recientes, o del tooltip hasta que hayas acertado uno.
-- 🧪 Tus propios efectos sobre el objetivo (Corrupción, Desgarrar, Hacer trizas, Picadura de serpiente…) aparecen como hasta cuatro iconos con su tiempo restante y acumulaciones. En grupo, un enemigo que te ataca se rodea de rojo, y de naranja cuando estás por quitarle la amenaza al tanque. Ambos se pueden apagar en **Enemigos**.
+- 🧪 Tus propios efectos sobre el objetivo (Corrupción, Desgarrar, Hacer trizas, Picadura de serpiente…) aparecen como hasta cuatro iconos con su tiempo restante y acumulaciones. En grupo, un enemigo que te ataca se rodea de rojo, y de naranja cuando estás por quitarle la amenaza al tanque. Ambos se pueden apagar en **Enemigos**. WoW puede ocultar tus efectos en combate; mientras lo haga, sus iconos no aparecen.
 - ✋ Mueve tus barras con el ratón en el modo edición: ábrelo en **Personaje propio** o escribe `/trailward editar`.
-- 🖼️ Elige el marco de las barras en **Efectos de las barras**: bronce clásico con medallón de nivel, acero, minimalista o sin marco. Los arcos conservan su propio aspecto.
+- 🖼️ Elige el marco de las barras en **Efectos de las barras**: bronce clásico con medallón de nivel, acero, minimalista o sin marco. Los élites llevan un medallón dorado con puntas y los raros uno plateado. Los arcos toman un borde fino del mismo color.
 - 💫 Activa o desactiva cada efecto: destello en la punta, brillo, movimiento suave, estela al perder vida y pulso con poca vida.
 
 ## 🧪 Pruebas internas

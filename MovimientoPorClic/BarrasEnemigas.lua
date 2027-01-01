@@ -189,7 +189,7 @@ local function UpdateBars(frame, unit, entry, healthFormat, allowPower)
     return true
 end
 
-local function GetOverlay(base, name)
+local function GetOverlay(base, name, native)
     local overlay = overlays[base]
     if not overlay then
         overlay = CreateFrame("Frame", nil, base)
@@ -203,8 +203,8 @@ local function GetOverlay(base, name)
         overlays[base] = overlay
     end
     local style = addon.FrameStyle()
-    if overlay.anchorName ~= name or overlay.anchorStyle ~= style then
-        overlay.anchorStyle = style
+    if overlay.anchorName ~= name or overlay.anchorStyle ~= style or overlay.anchorNative ~= native then
+        overlay.anchorStyle, overlay.anchorNative = style, native
         overlay.name:ClearAllPoints()
         if style.texture then
             overlay.name:SetPoint("BOTTOM", overlay, "TOP", 0, style.y + 2)
@@ -212,8 +212,8 @@ local function GetOverlay(base, name)
             overlay.name:SetPoint("TOP", overlay, "BOTTOM", 0, -2)
         end
         overlay:ClearAllPoints()
-        -- With a frame the bars take the place of WoW's own, under the name.
-        if name and style.texture and pcall(overlay.SetPoint, overlay, "TOP", name, "BOTTOM", 0, -style.y - 1) then
+        -- With a frame the bars take the place of WoW's own and grow upwards, clear of the cast bar below.
+        if style.texture and pcall(overlay.SetPoint, overlay, "BOTTOM", native, "BOTTOM", 0, style.y - 1) then
             overlay.anchorName = name
         elseif name and pcall(overlay.SetPoint, overlay, "BOTTOM", name, "TOP", 0, 3) then
             overlay.anchorName = name
@@ -223,6 +223,15 @@ local function GetOverlay(base, name)
         end
     end
     return overlay
+end
+
+-- Hides one of WoW's regions while a framed bar shows the same thing in its own place.
+local function Replace(entry, key, region)
+    local alpha = CanAccess(region) and (originalAlpha[region] or Public(region:GetAlpha()))
+    if not alpha then return end
+    originalAlpha[region] = alpha
+    region:SetAlpha(0)
+    entry[key] = region
 end
 
 -- Draws the bars over a nameplate and hides WoW's own health bar there.
@@ -239,7 +248,7 @@ local function RefreshPlate(unit, entry, show, color, healthFormat, allowPower)
     local alpha = originalAlpha[native] or Public(native:GetAlpha())
     if alpha == nil then return end
     if show then
-        local overlay = GetOverlay(base, name)
+        local overlay = GetOverlay(base, name, native)
         if not UpdateBars(overlay, unit, entry, healthFormat, allowPower) then return end
         addon.PaintMeter(overlay.health, color[1], color[2], color[3])
         -- The health bar sits right above the name when there is no resource bar.
@@ -250,21 +259,26 @@ local function RefreshPlate(unit, entry, show, color, healthFormat, allowPower)
             overlay.healthOffset = healthOffset
         end
         overlay:SetHeight(overlay.frameStyle.plate + healthOffset)
-        overlay.name:SetShown(not name)
-        if not name then
+        local framed = overlay.frameStyle.texture ~= nil
+        overlay.name:SetShown(framed or not name)
+        if framed or not name then
             local unitName = UnitName(unit)
             overlay.name:SetText(type(unitName) == "string" and unitName or "")
-            overlay.name:SetTextColor(color[1], color[2], color[3])
+            local r, g, b = color[1], color[2], color[3]
+            if name then
+                -- Taller than WoW's bar, the frame reaches its name, so the same name goes above.
+                local font, size, flags = name:GetFont()
+                if font then overlay.name:SetFont(font, size, flags) end
+                local red, green, blue = name:GetTextColor()
+                if Public(red) and Public(green) and Public(blue) then r, g, b = red, green, blue end
+            end
+            overlay.name:SetTextColor(r, g, b)
         end
         overlay:Show()
         overlay.used = true
-        -- WoW's level sits where the framed bars end, and they show it themselves.
-        local badge = overlay.frameStyle.texture and frame.PlayerLevelDiffFrame
-        local badgeAlpha = CanAccess(badge) and (originalAlpha[badge] or Public(badge:GetAlpha()))
-        if badgeAlpha then
-            originalAlpha[badge] = badgeAlpha
-            badge:SetAlpha(0)
-            entry.badge = badge
+        if framed then
+            Replace(entry, "badge", frame.PlayerLevelDiffFrame)
+            Replace(entry, "name", name)
         end
     end
 
@@ -556,7 +570,7 @@ local function Update()
     if not db then return end
     for _, overlay in pairs(overlays) do overlay.used = false end
     for _, entries in ipairs({units, teammates}) do
-        for _, entry in pairs(entries) do entry.native, entry.badge = nil, nil end
+        for _, entry in pairs(entries) do entry.native, entry.badge, entry.name = nil, nil, nil end
     end
     UpdatePlayer(db)
     UpdateGroup(db)
@@ -567,6 +581,7 @@ local function Update()
         for _, entry in pairs(entries) do
             if entry.native then activeNative[entry.native] = true end
             if entry.badge then activeNative[entry.badge] = true end
+            if entry.name then activeNative[entry.name] = true end
         end
     end
     for _, overlay in pairs(overlays) do

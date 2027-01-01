@@ -36,7 +36,9 @@ def arcs():
     body = np.clip(1 - band(2.9, 1.1), 0, 1)
     core = np.exp(-band(0.5, 1.0) ** 2) * (1 - t ** 6)
     glow = np.exp(-band(1.5, 4.2) ** 1.4) * (1 - 0.6 * t ** 4)
-    for name, alpha in (("Arco", body), ("ArcoNucleo", core), ("ArcoBrillo", glow)):
+    around = np.hypot(np.maximum(radial - 2.9 * (1 - t ** 2) - 1.3, 0), np.maximum(past - 1.3, 0)) / 1.1
+    border = np.clip(1 - around, 0, 1) * (1 - body)
+    for name, alpha in (("Arco", body), ("ArcoNucleo", core), ("ArcoBrillo", glow), ("ArcoBorde", border)):
         save(name + "Izquierdo", alpha * fade)
         save(name + "Derecho", (alpha * fade)[:, ::-1])
 
@@ -62,6 +64,8 @@ def metal(stops, v):
 
 
 BRONZE = ((0, (238, 204, 132)), (0.45, (158, 112, 54)), (1, (84, 54, 24)))
+GOLD = ((0, (255, 240, 168)), (0.45, (238, 178, 48)), (1, (140, 84, 12)))
+SILVER = ((0, (248, 250, 255)), (0.45, (172, 184, 202)), (1, (82, 92, 112)))
 STEEL = ((0, (214, 220, 228)), (0.45, (122, 130, 142)), (1, (58, 64, 74)))
 
 
@@ -99,6 +103,13 @@ def frames():
     save_rim("MarcoAcero", np.where(hole <= 0, hole, np.maximum(rim, 0.8)), 10, STEEL)
 
     save_rim("Medallon", np.maximum(np.hypot(x, y) - 21, 1), 10, BRONZE)
+    # Elites have points around the medallion; rares are silver.
+    angle = np.arctan2(y, x)
+    points = 6.5 * np.clip(1 - np.abs((angle + np.pi / 8) % (np.pi / 4) - np.pi / 8) / 0.2, 0, 1)
+    for name, spikes, stops in (("MedallonElite", points, GOLD), ("MedallonRaroElite", points, SILVER),
+                                ("MedallonRaro", 0, SILVER)):
+        r = np.hypot(x, y)
+        save_rim(name, np.maximum(r - 16 - spikes * np.clip((r - 20) / 4, 0, 1), 1), 9, stops)
     v = np.linspace(0, 1, 32)
     gloss = 0.80 + 0.20 * np.exp(-((v - 0.22) / 0.16) ** 2) - 0.14 * np.clip((v - 0.6) / 0.4, 0, 1)
     gray = np.repeat((gloss * 255).round().astype(np.uint8)[:, None], 32, axis=1)

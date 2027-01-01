@@ -6,15 +6,32 @@ local white = "Interface\\Buttons\\WHITE8X8"
 -- Frames around the flat bars. x, y: how far the art passes the bars; sliceX, sliceY: its fixed ends, in
 -- texels (two per unit). Both repeat frames() in assets/generar_texturas.py. plate, row: height of the
 -- health bar. level: from the end of the bars to the centre of the level. effects: to the icons in a list.
+-- arc: colour of the thin edge that the player's arcs get instead of a frame.
 local styles = {
     classic = {texture = "MarcoClasico", x = 5, y = 5, sliceX = 20, sliceY = 20, plate = 14, row = 22,
-        level = 8, effects = 24, medal = true, fill = media .. "Relleno"},
+        level = 8, effects = 31, medal = true, arc = {0.86, 0.64, 0.34}, fill = media .. "Relleno"},
     steel = {texture = "MarcoAcero", x = 12, y = 5, sliceX = 26, sliceY = 0, plate = 14, row = 22,
-        level = 22, effects = 34, fill = media .. "Relleno"},
+        level = 22, effects = 45, arc = {0.72, 0.77, 0.84}, fill = media .. "Relleno"},
     minimal = {texture = "MarcoMinimalista", x = 2.5, y = 2.5, sliceX = 12, sliceY = 12, plate = 8, row = 10,
-        level = 14, effects = 26, outside = true, fill = media .. "Relleno"},
+        level = 14, effects = 37, outside = true, fill = media .. "Relleno"},
     flat = {plate = 14, row = 22, effects = 5, fill = white},
 }
+
+local medals = {elite = "MedallonElite", worldboss = "MedallonElite", rare = "MedallonRaro",
+    rareelite = "MedallonRaroElite"}
+
+-- The classic frame around a window, whatever the bars use.
+function addon.AddRim(parent, region)
+    local rim, style = CreateFrame("Frame", nil, parent), styles.classic
+    rim:SetScale(0.5)
+    rim:SetPoint("TOPLEFT", region, "TOPLEFT", -style.x * 2, style.y * 2)
+    rim:SetPoint("BOTTOMRIGHT", region, "BOTTOMRIGHT", style.x * 2, -style.y * 2)
+    local texture = rim:CreateTexture(nil, "ARTWORK")
+    texture:SetAllPoints()
+    texture:SetTexture(media .. style.texture)
+    texture:SetTextureSliceMargins(style.sliceX, style.sliceY, style.sliceX, style.sliceY)
+    return rim
+end
 
 function addon.ReadFrameStyle()
     local key = MovimientoPorClicDB.barFrame
@@ -33,7 +50,7 @@ function addon.PlaceEffects(frame)
     if frame.listRow then
         icon:SetPoint("LEFT", frame.health, "RIGHT", style.effects, 0)
     else
-        icon:SetPoint("BOTTOMLEFT", frame.health, "TOPLEFT", 0, style.texture and 22 or 5)
+        icon:SetPoint("BOTTOMLEFT", frame.health, "TOPLEFT", 0, style.texture and 26 or 5)
     end
 end
 
@@ -45,8 +62,6 @@ local function CreateRim(frame)
     rim.texture:SetAllPoints()
     frame.rim, frame.health.rim = rim, rim
     frame.medal = frame.health.top:CreateTexture(nil, "ARTWORK")
-    frame.medal:SetTexture(media .. "Medallon")
-    frame.medal:SetSize(26, 26)
     frame.levelText = frame.health.top:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     frame.medal:SetPoint("CENTER", frame.levelText)
 end
@@ -95,8 +110,12 @@ local function UpdateLevel(frame, unit, style)
     local level = style.texture and unit ~= "player" and Public(UnitLevel(unit))
     local known = type(level) == "number"
     frame.levelText:SetShown(known)
-    frame.medal:SetShown(known and style.medal == true)
+    -- Elites and rares get their medallion in every frame.
+    local special = known and medals[Public(UnitClassification(unit)) or ""]
+    frame.medal:SetShown(known and (special ~= nil or style.medal == true))
     if not known then return end
+    frame.medal:SetTexture(media .. (special or "Medallon"))
+    frame.medal:SetSize(special and 34 or 26, special and 34 or 26)
     frame.levelText:SetText(level > 0 and level or "??")
     local color = level > 0 and GetCreatureDifficultyColor and GetCreatureDifficultyColor(level)
     if level <= 0 then
@@ -106,10 +125,16 @@ local function UpdateLevel(frame, unit, style)
     end
 end
 
--- Draws the chosen frame around a unit's bars. The arcs have their own shape and keep it.
+-- Draws the chosen frame around a unit's bars. The arcs have their own shape and only take its colour.
 function addon.UpdateFrame(frame, unit, showPower)
-    if frame.health.side then return end
     local style = addon.FrameStyle()
+    if frame.health.side then
+        for _, meter in ipairs({frame.health, frame.power}) do
+            meter.edge:SetShown(style.arc ~= nil)
+            if style.arc then meter.edge:SetVertexColor(style.arc[1], style.arc[2], style.arc[3]) end
+        end
+        return
+    end
     local restyled = frame.frameStyle ~= style
     if restyled then
         Restyle(frame, style)

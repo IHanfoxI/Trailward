@@ -436,6 +436,7 @@ local function BuildEnemyBars()
             MovimientoPorClicDB.threatBorder = value
             addon.RefreshBars()
         end)
+    Note(page, L("WoW can hide your effects in combat. While it does, their icons are not shown."))
     ListButtons(page, "enemy")
 end
 
@@ -451,7 +452,7 @@ local function BuildEffects()
         MovimientoPorClicDB.barFrame = value
         addon.RefreshBars()
     end)
-    Note(page, L("The arcs beside your character keep their own look."))
+    Note(page, L("The arcs beside your character take a thin edge in the frame's color."))
     Section(page, L("Effects"))
     for _, effect in ipairs({
         {"barFlare", L("Bright flare at the tip")},
@@ -507,6 +508,7 @@ local function CreateWindow()
     window:SetScript("OnDragStop", window.StopMovingOrSizing)
     window:SetScript("OnHide", window.StopMovingOrSizing)
     Box(window, 0.07, 0.07, 0.08, 0.98, 0.28)
+    addon.AddRim(window, window)
     table.insert(UISpecialFrames, window:GetName())
 
     local sidebar = Fill(window, "BACKGROUND", 0, 0, 0, 0.55)

@@ -51,6 +51,7 @@ function methods:SetCooldown(start, duration) self.cooldown = {start, duration} 
 function methods:SetColorTexture(...) self.color = {...} end
 function methods:SetVertexColor(...) self.tint = {...} end
 function methods:SetPoint(...) self.point = {...} end
+function methods:GetTextColor() return 1, 0.8, 0.8 end
 function methods:GetFont() return "Example", 10 end
 function methods:SetupMenu(callback) self.menu = callback end
 function methods:SetChecked(value) self.checked = value end
@@ -130,6 +131,8 @@ UnitPowerType = function(unit) return 0, tokens[unit][5] end
 UnitName = function(unit) return unit end
 local enemyLevel = 21
 UnitLevel = function() return enemyLevel end
+local classification = "normal"
+UnitClassification = function() return classification end
 IsInRaid = function() return inRaid end
 UnitInRaid = function() return 2 end
 GetNumSubgroupMembers = function() return 2 end
@@ -185,17 +188,27 @@ assert(enemy.health.bar.value == 700 and enemy.power.shown and enemy.power.bar.v
 assert(not enemy.healthText.shown)
 assert(addon.ReadFrameStyle() == "classic" and enemy.rim.shown and enemy.rim.texture.texture:find("MarcoClasico"))
 assert(enemy.levelText.text == 21 and enemy.medal.shown and badge.alpha == 0, "The frame replaces WoW's level")
-assert(enemy.point[1] == "TOP" and enemy.point[2] == base.UnitFrame.name, "Framed bars go under the name")
+assert(enemy.point[1] == "BOTTOM" and enemy.point[2] == native and enemy.point[3] == "BOTTOM" and enemy.point[5] >= 0,
+    "Framed bars must leave the cast bar below clear")
+assert(base.UnitFrame.name.alpha == 0 and enemy.name.shown and enemy.name.text == "nameplate1")
 enemyLevel = -1
 MovimientoPorClicDB.barFrame = "steel"
 addon.RefreshBars()
 assert(enemy.rim.texture.texture:find("MarcoAcero") and enemy.levelText.text == "??" and not enemy.medal.shown)
+for kind, medal in pairs({elite = "MedallonElite", worldboss = "MedallonElite", rare = "MedallonRaro",
+    rareelite = "MedallonRaroElite"}) do
+    classification = kind
+    addon.RefreshBars()
+    assert(enemy.medal.shown and enemy.medal.texture:match("%w+$") == medal, "Elites and rares stand out in every frame")
+end
+classification = "normal"
 MovimientoPorClicDB.barFrame = "minimal"
 addon.RefreshBars()
 assert(enemy.rim.texture.texture:find("MarcoMinimalista") and enemy.healthText.point[1] == "RIGHT")
 MovimientoPorClicDB.barFrame = "flat"
 addon.RefreshBars()
 assert(not enemy.rim.shown and not enemy.levelText.shown and not enemy.medal.shown and badge.alpha == 1)
+assert(base.UnitFrame.name.alpha == 1 and not enemy.name.shown and enemy.point[2] == base.UnitFrame.name)
 assert(enemy.point[1] == "BOTTOM" and enemy.healthText.point[1] == "CENTER", "No frame keeps the old look")
 MovimientoPorClicDB.barFrame, enemyLevel = "removed style", 21
 assert(addon.ReadFrameStyle() == "classic")
@@ -214,7 +227,7 @@ engaged = true
 driver:OnEvent("PLAYER_REGEN_DISABLED")
 assert(enemy.shown)
 driver:OnEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
-assert(not enemy.shown and native.alpha == 1 and badge.alpha == 1)
+assert(not enemy.shown and native.alpha == 1 and badge.alpha == 1 and base.UnitFrame.name.alpha == 1)
 addon.BarsCommand("off")
 assert(CVars.nameplateShowEnemies == "0")
 
@@ -270,7 +283,11 @@ tokens.player[1] = 200
 MovimientoPorClicDB.barsPlayer, MovimientoPorClicDB.barsPlayerPower = true, true
 addon.RefreshBars()
 local arcs = visibleRows().player
-assert(not arcs.rim, "The arcs have no frame")
+assert(not arcs.rim and arcs.health.edge.shown and arcs.power.edge.shown, "The arcs only get an edge")
+MovimientoPorClicDB.barFrame = "flat"
+addon.RefreshBars()
+assert(not arcs.health.edge.shown)
+MovimientoPorClicDB.barFrame = nil
 assert(arcs.health.side == "Izquierdo" and arcs.health.warning.alpha == 1, "Low health must warn")
 local clock, savedTime = 0, GetTime
 GetTime = function() return clock end

@@ -205,11 +205,9 @@ local function CreateWindow()
     window:EnableMouse(true)
     window:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
-        insets = {left = 3, right = 3, top = 3, bottom = 3},
     })
+    addon.AddRim(window, window)
     window:SetBackdropColor(0.10, 0.07, 0.05, 0.98)
-    window:SetBackdropBorderColor(0.83, 0.65, 0.36)
     table.insert(UISpecialFrames, window:GetName())
 
     local header = CreateFrame("Frame", nil, window)
