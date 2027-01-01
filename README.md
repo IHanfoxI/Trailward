@@ -27,7 +27,7 @@
 <table>
 <tr>
 <td align="center"><img src="assets/capturas/barras-arcos.png" alt="Health and resource arcs beside the character" width="420"><br><b>🟢🔵 Health and resource arcs</b></td>
-<td align="center"><img src="assets/capturas/flecha-mision.png" alt="Quest arrow with distance and progress" width="300"><br><b>🏹 Quest arrow</b></td>
+<td align="center"><img src="assets/capturas/flecha-mision.png" alt="Quest arrow with distance and progress" width="230"><br><b>🏹 Quest arrow</b></td>
 </tr>
 <tr>
 <td align="center" colspan="2"><img src="assets/capturas/barra-xp.png" alt="Experience bar with a solid gold stretch and a fainter one" width="760"><br><b>✨ Quest experience on the XP bar</b><br><b>Solid gold:</b> what you get by handing in the quests you have completed.<br><b>Faint gold:</b> what the quests you have not finished yet will give.</td>
