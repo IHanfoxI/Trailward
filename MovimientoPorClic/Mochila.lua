@@ -96,8 +96,8 @@ local function ItemButton(bag, slot)
         button = CreateFrame("ItemButton", nil, content, "ContainerFrameItemButtonTemplate")
         button:SetBagID(bag)
         button:SetID(slot)
-        local click = button:GetScript("OnClick")
-        button:SetScript("OnClick", function(self, mouseButton, ...)
+        -- Hooked, never replaced: calling WoW's handler from here would block protected item use.
+        button:HookScript("OnClick", function(_, mouseButton)
             if mouseButton == "LeftButton" and IsAltKeyDown() and not CursorBusy() then
                 local info = C_Container.GetContainerItemInfo(bag, slot)
                 if info then
@@ -105,10 +105,8 @@ local function ItemButton(bag, slot)
                     db.bagFavorites = db.bagFavorites or {}
                     db.bagFavorites[info.itemID] = not IsFavorite(info) or nil
                     Refresh()
-                    return
                 end
             end
-            click(self, mouseButton, ...)
         end)
         slots[key] = button
     end

@@ -12,7 +12,10 @@ UIParent = new("Frame")
 function methods:CreateTexture() return new("Texture", self) end
 function methods:CreateFontString() return new("FontString", self) end
 function methods:CreateMaskTexture() return new("MaskTexture", self) end
-function methods:SetScript(event, callback) self[event] = callback end
+function methods:SetScript(event, callback)
+    assert(self.kind ~= "ItemButton" or event ~= "OnClick", "Replacing this handler blocks protected item use")
+    self[event] = callback
+end
 function methods:HookScript(event, callback)
     local first = self[event]
     self[event] = function(...)
@@ -406,6 +409,19 @@ assert(effects[2].shown and effects[2].count.text == "" and not effects[2].coold
 auras[2] = nil
 addon.RefreshBars()
 assert(effects[1].shown and not effects[2].shown)
+local readAura = C_UnitAuras.GetAuraDataByIndex
+C_UnitAuras.GetAuraDataByIndex = function() error("Auras cannot be accessed when secret") end
+addon.RefreshBars()
+assert(not effects[1].shown, "Secret auras show no icons and raise no errors")
+local aurasSecret = true
+C_Secrets = {ShouldAurasBeSecret = function() return aurasSecret end}
+C_UnitAuras.GetAuraDataByIndex = function() aurasSecret = "called" end
+addon.RefreshBars()
+assert(aurasSecret == true, "Secret auras are not requested")
+aurasSecret, C_UnitAuras.GetAuraDataByIndex = false, readAura
+addon.RefreshBars()
+assert(effects[1].shown, "The icons return once auras can be read")
+C_Secrets = nil
 MovimientoPorClicDB.targetEffects = false
 addon.RefreshBars()
 assert(not effects[1].shown)
@@ -849,6 +865,8 @@ local searchBox = find("EditBox", "")
 searchBox:SetText("pocion")
 searchBox:OnTextChanged()
 assert(visibleItem(33), "Search must ignore Spanish accents")
+visibleItem(33):OnClick("LeftButton")
+assert(MovimientoPorClicDB.bagFavorites[33], "A plain click must not change favorites")
 alt = true
 visibleItem(33):OnClick("LeftButton")
 assert(MovimientoPorClicDB.bagFavorites[33] == nil and not visibleItem(33))

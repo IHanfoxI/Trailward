@@ -5,8 +5,10 @@ local maxIcons, iconSize = 4, 18
 -- The player's own harmful effects on a unit: icon, stacks, duration, expiration.
 local function Aura(unit, index)
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-        local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, "HARMFUL|PLAYER")
-        if aura then return aura.icon, aura.applications, aura.duration, aura.expirationTime end
+        -- While auras are secret the call itself raises an error, so filtering its result is too late.
+        if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return end
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, index, "HARMFUL|PLAYER")
+        if ok and aura then return Public(aura.icon), aura.applications, aura.duration, aura.expirationTime end
     elseif UnitDebuff then
         local name, icon, count, _, duration, expiration = UnitDebuff(unit, index, "PLAYER")
         if name then return icon, count, duration, expiration end
