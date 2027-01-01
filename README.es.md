@@ -29,6 +29,9 @@
 <td align="center"><img src="assets/capturas/barras-arcos.png" alt="Arcos de vida y recurso junto al personaje" width="420"><br><b>🟢🔵 Arcos de vida y recurso</b></td>
 <td align="center"><img src="assets/capturas/flecha-mision.png" alt="Flecha de misión con distancia y progreso" width="300"><br><b>🏹 Flecha de misión</b></td>
 </tr>
+<tr>
+<td align="center" colspan="2"><img src="assets/capturas/barra-xp.png" alt="Barra de experiencia con un tramo dorado fuerte y otro tenue" width="760"><br><b>✨ Experiencia de tus misiones en la barra de XP</b><br><b>Dorado fuerte:</b> lo que ganarás al entregar las misiones ya completadas.<br><b>Dorado tenue:</b> lo que darán las misiones que aún no terminas.</td>
+</tr>
 </table>
 </div>
 
