@@ -61,6 +61,7 @@
 - 🔢 Ordena y numera las paradas de misión de tu zona en el mapa. La flecha muestra el progreso y avanza al completar el objetivo o entregar la misión, según el tipo de parada.
 - 🎨 Elige la flecha clásica o uno de los diez diseños, uno por raza.
 - 🧲 Usa una flecha ajustable, una brújula horizontal y una marca en el mundo cuando WoW proporciona un punto de seguimiento.
+- 📍 De cerca o dentro del área de una misión las flechas se apartan, y la barra de experiencia de WoW marca en dorado lo que darán tus misiones completadas y, más tenue, lo que darán las que te faltan. Se puede apagar en **Navegación**.
 - 🎯 Con **Poner la flecha en el mundo automáticamente**, Trailward sigue la misión más cercana y la marca sin que tengas que elegirla. Si eliges otra, respeta tu elección mientras la tengas en el registro. Viene apagado. En la sección **Flecha en el mundo** cambias su tamaño y le das un diseño distinto al de la flecha de arriba.
 - 📏 Consulta distancias en metros y kilómetros, con opción de usar yardas y millas.
 - 🧳 La ruta se guarda por personaje: sigue ahí después de recargar, desconectarte o cambiar de idioma. El orden de las paradas evita dejar una lejana para el final.

@@ -2,6 +2,8 @@ local _, addon = ...
 
 addon.locales.es = {
     ["  •  Here"] = "  •  Aquí",
+    ["  •  In the area"] = "  •  En la zona",
+    ["Quest experience on the XP bar"] = "Experiencia de misiones en la barra de XP",
     ["%d of %d slots free"] = "%d de %d espacios libres",
     ["2/5 items collected"] = "2/5 objetos recogidos",
     ["Above nearby enemy names."] = "Sobre el nombre de los enemigos cercanos.",

@@ -101,6 +101,79 @@ local function QuestProgress(questID)
     end
 end
 
+-- Experience in the quest log: ready to hand in, and still to finish.
+local function QuestExperience()
+    local ready, unfinished = 0, 0
+    local db = MovimientoPorClicDB
+    if not GetQuestLogRewardXP or db and db.questExperience == false then return ready, unfinished end
+    for index = 1, C_QuestLog.GetNumQuestLogEntries() do
+        local info = C_QuestLog.GetInfo(index)
+        if info and not info.isHeader and not info.isHidden and info.questID and info.questID > 0 then
+            local amount = GetQuestLogRewardXP(info.questID) or 0
+            if C_QuestLog.ReadyForTurnIn(info.questID) then
+                ready = ready + amount
+            else
+                unfinished = unfinished + amount
+            end
+        end
+    end
+    return ready, unfinished
+end
+
+-- On WoW's experience bar: gold after the fill for the finished quests, fainter for the rest,
+-- and both amounts beside the bar's own text.
+local gains, readyXP, unfinishedXP = {}, 0, 0
+local reward = CreateFrame("Frame")
+
+local function Stretch(texture, left, size)
+    texture:SetShown(size > 0)
+    texture:SetPoint("TOPLEFT", left, 0)
+    texture:SetPoint("BOTTOMLEFT", left, 0)
+    texture:SetWidth(math.max(size, 1))
+end
+
+local function DrawExperience()
+    if not StatusTrackingBarManager then return end
+    readyXP, unfinishedXP = QuestExperience()
+    local current, max = UnitXP("player"), UnitXPMax("player")
+    for _, container in ipairs(StatusTrackingBarManager.barContainers or {}) do
+        local bar = container.bars and container.bars[4] -- 4 is the experience bar
+        if bar then
+            local gain = gains[bar]
+            if not gain then
+                gain = {}
+                for key, alpha in pairs({ready = 0.75, unfinished = 0.3}) do
+                    gain[key] = bar.StatusBar:CreateTexture(nil, "ARTWORK", nil, 1)
+                    gain[key]:SetColorTexture(1, 0.75, 0.2, alpha)
+                end
+                gains[bar] = gain
+                hooksecurefunc(bar, "SetBarText", function(self, text)
+                    if readyXP + unfinishedXP == 0 then return end
+                    if readyXP > 0 then text = ("%s  |cffffc033+%d|r"):format(text, readyXP) end
+                    if unfinishedXP > 0 then text = ("%s  |cffb09458(+%d)|r"):format(text, unfinishedXP) end
+                    self.OverlayFrame.Text:SetText(text)
+                end)
+            end
+            local width = bar.StatusBar:GetWidth()
+            local left, first, second = 0, 0, 0
+            if max > 0 then
+                left = width * current / max
+                first = math.min(width - left, width * readyXP / max)
+                second = math.min(width - left - first, width * unfinishedXP / max)
+            end
+            Stretch(gain.ready, left, first)
+            Stretch(gain.unfinished, left + first, second)
+            if bar.currXP then bar:UpdateCurrentText() end
+        end
+    end
+end
+addon.RefreshExperience = DrawExperience
+reward:RegisterEvent("PLAYER_ENTERING_WORLD")
+reward:RegisterEvent("PLAYER_XP_UPDATE")
+reward:RegisterEvent("PLAYER_LEVEL_UP")
+reward:RegisterEvent("QUEST_LOG_UPDATE")
+reward:SetScript("OnEvent", DrawExperience)
+
 local function OpenQuestMenu(self)
     MenuUtil.CreateContextMenu(self, function(_, menu)
         menu:SetScrollMode(370)
@@ -292,12 +365,15 @@ function addon.ApplyArrowDesign()
     StyleWorldMarker()
 end
 
+local function TracksSelection()
+    if selected.questID then return C_SuperTrack.GetSuperTrackedQuestID() == selected.questID end
+    return C_SuperTrack.IsSuperTrackingUserWaypoint()
+end
+
 local function DrawWorldMarker(db, active)
     local anchor
     if db and db.questWorldMarker and active and not editing then
-        local tracksSelection = selected.questID and C_SuperTrack.GetSuperTrackedQuestID() == selected.questID
-            or not selected.questID and C_SuperTrack.IsSuperTrackingUserWaypoint()
-        if tracksSelection and C_Navigation.HasValidScreenPosition() and not C_Navigation.WasClampedToScreen() then
+        if TracksSelection() and C_Navigation.HasValidScreenPosition() and not C_Navigation.WasClampedToScreen() then
             anchor = C_Navigation.GetFrame()
         end
     end
@@ -355,7 +431,7 @@ local function DrawNavigation()
     end
     local map = C_Map.GetBestMapForUnit("player")
     local position = map and C_Map.GetPlayerMapPosition(map, "player")
-    local questText, bearing
+    local questText, bearing, atMarker
     if position then
         local x, y = position:GetXY()
         if IsCoordinate(x) and IsCoordinate(y) then
@@ -373,23 +449,37 @@ local function DrawNavigation()
                 local dy = (selected.y - y) * (height or 1)
                 local distance = math.sqrt(dx * dx + dy * dy)
                 local here = distance < (hasScale and 6 or 0.003)
+                -- Inside the area of an unfinished quest there is nowhere left to point at.
+                local inArea = selected.questID and C_Minimap and C_Minimap.IsInsideQuestBlob
+                    and not C_QuestLog.ReadyForTurnIn(selected.questID)
+                    and C_Minimap.IsInsideQuestBlob(selected.questID)
                 if db.questWorldMarker then
                     local target = ("%d:%d:%.4f:%.4f"):format(map, selected.questID or 0, selected.x, selected.y)
-                    if here and arrived ~= target then
-                        UIErrorsFrame:AddMessage(L("Trailward • You reached the quest location"), 1, 0.79, 0.4)
-                        arrived = target
-                    elseif distance >= (hasScale and 12 or 0.006) then
+                    -- WoW's anchor swings wildly up close, so the world arrow leaves well before "Here".
+                    -- It comes back a bit farther out, so that it does not blink at the edge.
+                    local range, near, far = distance, hasScale and 40 or 0.02, hasScale and 50 or 0.025
+                    -- The arrow hangs on WoW's anchor, which is not always over the point on the map.
+                    local toAnchor = C_Navigation.GetDistance and TracksSelection() and C_Navigation.GetDistance()
+                    if PublicNumber(toAnchor) and toAnchor > 0 then range, near, far = toAnchor, 40, 50 end
+                    if range < near then
+                        if arrived ~= target then
+                            UIErrorsFrame:AddMessage(L("Trailward • You reached the quest location"), 1, 0.79, 0.4)
+                            arrived = target
+                        end
+                    elseif range >= far then
                         arrived = nil
                     end
+                    atMarker = arrived == target
                 end
-                if not here then bearing = math.atan2(-dx, -dy) - facing end
-                local suffix = here and L("  •  Here")
+                atMarker = atMarker or inArea
+                if not here and not inArea then bearing = math.atan2(-dx, -dy) - facing end
+                local suffix = inArea and L("  •  In the area") or here and L("  •  Here")
                     or (hasScale and "  •  " .. FormatDistance(distance, db.imperialDistance) or "")
                 questText = selected.title .. suffix
             end
         end
     end
-    DrawWorldMarker(db, questText ~= nil)
+    DrawWorldMarker(db, questText ~= nil and not atMarker)
     if db.questCompass then
         addon.DrawCompass(facing, bearing, not db.questArrow and questText or nil)
     else

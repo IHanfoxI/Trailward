@@ -2,6 +2,8 @@ local _, addon = ...
 
 addon.locales.ru = {
     ["  •  Here"] = "  •  Здесь",
+    ["  •  In the area"] = "  •  В зоне задания",
+    ["Quest experience on the XP bar"] = "Опыт за задания на полосе опыта",
     ["%d of %d slots free"] = "Свободно ячеек: %d из %d",
     ["2/5 items collected"] = "Собрано предметов: 2/5",
     ["Above nearby enemy names."] = "Над именами ближайших противников.",

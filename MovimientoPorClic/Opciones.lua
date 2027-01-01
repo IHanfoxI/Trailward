@@ -334,6 +334,12 @@ local function BuildNavigation()
     Toggle(page, L("Show the horizontal compass"), "questCompass", addon.RefreshArrow)
     Stepper(page, L("Compass size"), "questCompassSize", size, read, addon.ApplyNavigationSizes, "%")
     Toggle(page, L("Use yards and miles"), "imperialDistance", addon.RefreshArrow)
+    Choice(page, L("Quest experience on the XP bar"),
+        function() return MovimientoPorClicDB.questExperience ~= false end,
+        function(value)
+            MovimientoPorClicDB.questExperience = value
+            addon.RefreshExperience()
+        end)
     Choice(page, L("Quest item button (Shift-drag to move)"),
         function() return MovimientoPorClicDB.questItemButton ~= false end,
         function(value)

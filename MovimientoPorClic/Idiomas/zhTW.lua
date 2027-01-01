@@ -2,6 +2,8 @@ local _, addon = ...
 
 addon.locales.zhTW = {
     ["  •  Here"] = "  •  抵達",
+    ["  •  In the area"] = "  •  任務區域內",
+    ["Quest experience on the XP bar"] = "在經驗條上顯示任務經驗",
     ["%d of %d slots free"] = "剩餘空格 %d / %d",
     ["2/5 items collected"] = "已收集物品 2/5",
     ["Above nearby enemy names."] = "顯示在附近敵人的名字上方。",

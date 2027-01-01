@@ -2,6 +2,8 @@ local _, addon = ...
 
 addon.locales.zhCN = {
     ["  •  Here"] = "  •  到达",
+    ["  •  In the area"] = "  •  任务区域内",
+    ["Quest experience on the XP bar"] = "在经验条上显示任务经验",
     ["%d of %d slots free"] = "空余格子 %d / %d",
     ["2/5 items collected"] = "已收集物品 2/5",
     ["Above nearby enemy names."] = "显示在附近敌人的名字上方。",

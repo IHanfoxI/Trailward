@@ -984,6 +984,7 @@ print("Automatic world arrow")
 C_Navigation = {HasValidScreenPosition = function() return true end, WasClampedToScreen = function() return false end,
     GetFrame = function() return UIParent end}
 MovimientoPorClicDB.questWorldMarker, MovimientoPorClicDB.arrowDesign, tracked = true, "orc", 12
+points[2].x = 0.70
 addon.RefreshArrow()
 local mark
 for _, frame in ipairs(objects) do if frame.icon and type(frame.icon) == "table" and frame.parent == UIParent then mark = frame end end
@@ -997,8 +998,67 @@ assert(addon.ReadNavigationSize("worldMarkerSize") == 300 and addon.ReadNavigati
 MovimientoPorClicDB.worldArrowDesign, MovimientoPorClicDB.worldMarkerSize = "same", nil
 addon.ApplyArrowDesign()
 assert(mark.size == 35 and mark.icon.texture:find("Orco"))
+-- Up close WoW's anchor jumps around: the arrow leaves, and returns only once well away.
+local standing = C_Map.GetPlayerMapPosition
+for _, step in ipairs({{0.40, false}, {0.25, false}, {0.10, true}, {0.25, true}}) do
+    C_Map.GetPlayerMapPosition = function() return point(step[1], 0.20) end
+    addon.RefreshArrow()
+    assert(mark.shown == step[2], "World arrow from " .. step[1])
+end
+C_Map.GetPlayerMapPosition = standing
+-- WoW's own distance to its anchor wins over the map: here the map still says 50 yards.
+for _, step in ipairs({{15, false}, {80, true}}) do
+    C_Navigation.GetDistance = function() return step[1] end
+    addon.RefreshArrow()
+    assert(mark.shown == step[2], "World arrow with the anchor at " .. step[1])
+end
+C_Navigation.GetDistance = nil
+-- Inside a quest area nothing points anywhere.
+local function shows(text)
+    for _, object in ipairs(objects) do
+        if type(object.text) == "string" and object.text:find(text, 1, true) then return object end
+    end
+end
+MovimientoPorClicDB.questArrow = true
+C_Minimap = {IsInsideQuestBlob = function(id) return id == 12 end}
+addon.RefreshArrow()
+assert(shows("In the area") and not mark.shown, "Inside the area the arrows leave")
+local wasReady = ready
+ready = {[12] = true, [14] = true}
+addon.RefreshArrow()
+assert(mark.shown and not shows("In the area"), "A finished quest points at where to hand it in")
+
+-- Completed quests show on WoW's experience bar what they will pay.
+GetQuestLogRewardXP = function(id) return id * 10 end
+UnitXP, UnitXPMax = function() return 250 end, function() return 1000 end
+hooksecurefunc = function(object, name, callback)
+    local original = object[name]
+    object[name] = function(...) original(...) callback(...) end
+end
+local xpBar = {StatusBar = CreateFrame("StatusBar"), OverlayFrame = {Text = CreateFrame("Frame")}, currXP = 250}
+function xpBar:SetBarText(text) self.OverlayFrame.Text:SetText(text) end
+function xpBar:UpdateCurrentText() self:SetBarText("XP 250 / 1000") end
+StatusTrackingBarManager = {barContainers = {{bars = {[4] = xpBar}}}}
+local before = #objects
+fire("QUEST_LOG_UPDATE")
+local done, faint = objects[before + 1], objects[before + 2]
+if done.color[4] < faint.color[4] then done, faint = faint, done end
+assert(done.parent == xpBar.StatusBar and done.shown and done.point[2] == 1400 / 4, "The gain starts where the fill ends")
+assert(faint.shown and faint.point[2] == 1400 * (250 + 260) / 1000, "The unfinished quests follow the finished ones")
+local text = xpBar.OverlayFrame.Text.text
+assert(text:find("^XP 250 / 1000  |cffffc033%+260|r  |cffb09458%(%+%d+%)|r$"), text)
+ready = {}
+fire("QUEST_LOG_UPDATE")
+assert(not done.shown and faint.point[2] == 1400 / 4, "Nothing to hand in, only the faint stretch")
+MovimientoPorClicDB.questExperience = false
+addon.RefreshExperience()
+assert(not done.shown and not faint.shown and xpBar.OverlayFrame.Text.text == "XP 250 / 1000", "Turned off")
+MovimientoPorClicDB.questExperience = nil
+ready, C_Minimap, GetQuestLogRewardXP, MovimientoPorClicDB.questArrow = wasReady, nil, nil, nil
+StatusTrackingBarManager = nil
+addon.RefreshArrow()
 MovimientoPorClicDB.questWorldMarker, MovimientoPorClicDB.arrowDesign = nil, nil
-print("World arrow size and design")
+print("World arrow size, design and arrival")
 
 -- Merchant: grey items and repairs
 local usedSlots, repairs, money = {}, 0, 50

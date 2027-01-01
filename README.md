@@ -61,6 +61,7 @@
 - 🔢 Trailward orders the quest stops in your zone and numbers them on the map. The arrow shows quest progress and advances when you finish the objective or turn in the quest, depending on the stop.
 - 🎨 Choose the classic arrow or one of ten designs, one for each race.
 - 🧲 Use a movable arrow, a horizontal compass, and a world marker when WoW provides a tracking point.
+- 📍 Up close or inside a quest area the arrows step aside, and WoW's experience bar marks in gold what your completed quests will give, and more faintly what the unfinished ones will. You can turn it off under **Navigation**.
 - 🎯 With **Set the world arrow automatically**, Trailward tracks the nearest quest and marks it without you choosing it. If you pick another one, your choice is kept while it is in your log. Off by default. Under **World arrow** you change its size and give it a design different from the top arrow.
 - 📏 Distances are shown in meters and kilometers by default, with yards and miles available in settings.
 - 🧳 The route is saved per character: it is still there after a reload, a logout or a language change. The order of the stops avoids leaving a far one for last.

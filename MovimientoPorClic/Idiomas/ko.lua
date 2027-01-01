@@ -2,6 +2,8 @@ local _, addon = ...
 
 addon.locales.ko = {
     ["  •  Here"] = "  •  도착",
+    ["  •  In the area"] = "  •  임무 지역 안",
+    ["Quest experience on the XP bar"] = "경험치 막대에 퀘스트 경험치 표시",
     ["%d of %d slots free"] = "빈 칸 %d / %d",
     ["2/5 items collected"] = "아이템 2/5개 수집",
     ["Above nearby enemy names."] = "주변 적의 이름 위에 표시합니다.",
