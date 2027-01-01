@@ -4,8 +4,9 @@
 ## Notes: Movement, loot, bags, and quest navigation for WoW Forever. Type /trailward.
 ## Notes-esES: Movimiento, botín, mochila y misiones para WoW Forever. Escribe /trailward.
 ## Notes-esMX: Movimiento, botín, mochila y misiones para WoW Forever. Escribe /trailward.
-## Version: 2.3.0
+## Version: 2.4.0
 ## SavedVariables: MovimientoPorClicDB
+## SavedVariablesPerCharacter: MovimientoPorClicCharDB
 ## IconTexture: Interface\AddOns\MovimientoPorClic\Flecha
 
 Idioma.lua
@@ -27,6 +28,8 @@ Efectos.lua
 Brujula.lua
 Misiones.lua
 Rutas.lua
+ObjetoMision.lua
 Mochila.lua
+Vendedor.lua
 Opciones.lua
 Edicion.lua
