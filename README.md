@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/Trailward-logo-dorado.png" alt="Trailward logo, a dark compass with a gold arrow and a pink gem" width="120">
+<img src="assets/Trailward-logo-dorado.png" alt="Trailward logo, a bronze compass medallion with a red arrow and a ruby" width="120">
 
 # 🧭 Trailward
 
@@ -61,12 +61,17 @@
 - 🔢 Trailward orders the quest stops in your zone and numbers them on the map. The arrow shows quest progress and advances when you finish the objective or turn in the quest, depending on the stop.
 - 🎨 Choose the classic arrow or one of ten designs, one for each race.
 - 🧲 Use a movable arrow, a horizontal compass, and a world marker when WoW provides a tracking point.
+- 🎯 With **Set the world arrow automatically**, Trailward tracks the nearest quest and marks it without you choosing it. If you pick another one, your choice is kept while it is in your log. Off by default. Under **World arrow** you change its size and give it a design different from the top arrow.
 - 📏 Distances are shown in meters and kilometers by default, with yards and miles available in settings.
+- 🧳 The route is saved per character: it is still there after a reload, a logout or a language change. The order of the stops avoids leaving a far one for last.
+- 🪄 When the quest you follow has a usable item, a button appears to use it. Move it with **Shift-drag**; during combat it keeps the item it had.
 
 ### 🎒 Inventory
 
 - 🗂️ Browse gear, consumables, quest items, materials, recipes, and more. Filter by item name or category and save favorites.
 - 🧹 Enable WoW's built-in bag sorting when you open the backpack or finish looting. An optional warning appears when your general bags have three or fewer free slots.
+- 🔢 Item level is shown on weapons and armor.
+- 💰 At a merchant it can sell grey items and repair. Both are off by default, favorites are never sold, and **Shift** skips them.
 
 ### ⚔️ Movement and quests
 
@@ -82,6 +87,8 @@
 - 🧪 Your own effects on the target (Corruption, Rend, Sunder Armor, Serpent Sting…) appear as up to four icons with their time left and stacks. In a group, an enemy that attacks you gets a red frame, and an orange one when you are about to pull it. Both can be turned off under **Enemies**. WoW can hide your effects in combat; while it does, their icons are not shown.
 - ✋ Move your own bars with the mouse in edit mode: open it from **Your character** or type `/trailward edit`.
 - 💫 Turn each bar effect on or off: tip flare, glow, smooth movement, health loss trail, and low-health pulse.
+- ⏳ WoW's cast bars, yours and the enemies', take the chosen frame.
+- 💊 In a group, a teammate with an effect you can dispel is outlined in its color (magic, curse, disease or poison). While WoW hides effects in combat, the outline does not show.
 
 ## 🧪 Internal tests
 

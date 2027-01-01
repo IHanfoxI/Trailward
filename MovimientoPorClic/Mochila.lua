@@ -113,7 +113,22 @@ local function ItemButton(bag, slot)
     return button
 end
 
+local function ItemLevel(info)
+    if not info or not info.hyperlink or MovimientoPorClicDB.bagItemLevel == false then return end
+    local _, _, _, _, _, class = C_Item.GetItemInfoInstant(info.itemID)
+    if class ~= itemClass.Weapon and class ~= itemClass.Armor then return end
+    local read = C_Item.GetDetailedItemLevelInfo or GetDetailedItemLevelInfo
+    local level = read and read(info.hyperlink)
+    -- Shirts and tabards are level 1.
+    return type(level) == "number" and level > 1 and level or nil
+end
+
 local function DrawItem(button, info, quest)
+    if not button.level then
+        button.level = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        button.level:SetPoint("TOPRIGHT", -2, -2)
+    end
+    button.level:SetText(ItemLevel(info) or "")
     button:SetHasItem(info ~= nil)
     button:SetItemButtonTexture(info and info.iconFileID)
     button:SyncAppearanceWithHasItem()
@@ -278,6 +293,10 @@ local function CreateWindow()
     if StackSplitFrame then
         StackSplitFrame:HookScript("OnHide", function() C_Timer.After(0, Refresh) end)
     end
+end
+
+function addon.RefreshBags()
+    Refresh()
 end
 
 local lowSpace

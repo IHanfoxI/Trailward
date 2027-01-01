@@ -75,7 +75,12 @@ function methods:SetHasItem(value) self.hasItem = value end
 function methods:HasItem() return self.hasItem end
 function methods:SetItemButtonTexture(value) self.icon = value end
 function methods:GenerateMenu() self.generated = true end
-for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetAllPoints",
+function methods:SetAttribute(key, value)
+    self.attributes = self.attributes or {}
+    self.attributes[key] = value
+end
+function methods:SetSize(width) self.size = width end
+for _, name in ipairs({"SetWidth", "SetHeight", "SetAllPoints",
     "ClearAllPoints", "SetTextureSliceMargins", "SetDrawEdge", "SetGradient", "SetBlendMode", "AddMaskTexture",
     "SetOrientation", "SetTexCoord", "SetToplevel", "SetFontObject",
     "SetHighlightFontObject", "CopyFontObject", "RegisterForClicks", "EnableMouseWheel", "StartMoving", "Raise", "SetNormalFontObject", "SetDisabledFontObject",
@@ -645,7 +650,7 @@ C_Container = {
 local reloads = 0
 ReloadUI = function() reloads = reloads + 1 end
 
-for _, file in ipairs({"MovimientoPorClic", "Brujula", "Misiones", "Rutas", "Mochila", "Opciones", "Edicion"}) do load(file) end
+for _, file in ipairs({"MovimientoPorClic", "Brujula", "Misiones", "Rutas", "ObjetoMision", "Mochila", "Vendedor", "Opciones", "Edicion"}) do load(file) end
 locale = "esMX"
 MovimientoPorClicDB = {initialized = true, bagFavorites = {[33] = true}, autoSortBags = true}
 fire("ADDON_LOADED", "UnrelatedAddon")
@@ -922,8 +927,187 @@ visibleItem(33):OnClick("LeftButton")
 assert(MovimientoPorClicDB.bagFavorites[33] == nil and not visibleItem(33))
 print("Bag boundaries, free-space count, favoriting, and accent-insensitive search")
 
+-- A route survives a reload, and its order does not leave a far stop for last.
+questLog[#questLog + 1] = {questID = 14, title = "Quest C"}
+C_QuestLog.IsOnQuest = function(id) return id == 10 or id == 12 or id == 14 end
+ready, width, height, tracked, trackingPin, pin = {}, 100, 100, 10, false, nil
+points = {{questID = 10, x = 0.30, y = 0.20}, {questID = 12, x = 0.05, y = 0.20}, {questID = 14, x = 0.60, y = 0.20}}
+addon.OpenRouteMenu(UIParent)
+lastMenu.buttons["Start route"]()
+assert(addon.GetRouteStop(map).questID == 12, "Going to the nearest stop first would walk further")
+local saved = MovimientoPorClicCharDB.route
+assert(saved, "The route must be saved for the character")
+addon.StopRoute()
+assert(not MovimientoPorClicCharDB.route, "An ended route must not come back")
+MovimientoPorClicCharDB.route, tracked = saved, 0
+local savedEntries = C_QuestLog.IsOnQuest
+C_QuestLog.IsOnQuest = function() return false end
+fire("QUEST_LOG_UPDATE")
+flushTimers()
+assert(not addon.GetRouteStop(map) and MovimientoPorClicCharDB.route, "An empty quest log must not lose the route")
+C_QuestLog.IsOnQuest = savedEntries
+fire("QUEST_LOG_UPDATE")
+flushTimers()
+assert(addon.GetRouteStop(map).questID == 12 and tracked == 12, "The saved route resumes")
+addon.StopRoute()
+print("Route order without detours, and routes kept across reloads")
+
+-- Automatic world arrow: WoW only marks what it tracks
+C_Navigation = {HasValidScreenPosition = function() return false end, WasClampedToScreen = function() return false end}
+points = {{questID = 10, x = 0.60, y = 0.20}, {questID = 12, x = 0.25, y = 0.20}}
+tracked, MovimientoPorClicCharDB = 0, {}
+addon.RefreshArrow()
+assert(tracked == 0, "Off by default")
+addon.SetAutoWorldArrow(true)
+assert(MovimientoPorClicDB.questWorldMarker and tracked == 12, "The nearest quest gets tracked")
+points[1].x = 0.24
+addon.RefreshArrow()
+assert(tracked == 12, "A slightly closer quest must not make the arrow jump")
+points[1].x = 0.21
+addon.RefreshArrow()
+assert(tracked == 10, "A clearly closer one takes over")
+tracked, points[1].x = 12, 0.21
+addon.RefreshArrow()
+assert(tracked == 12, "A quest the player picks stays")
+MovimientoPorClicCharDB.autoTracked = 12
+lockedDown = true
+addon.RefreshArrow()
+assert(tracked == 12, "Tracking does not change in combat")
+lockedDown = false
+addon.SetAutoWorldArrow(false)
+addon.RefreshArrow()
+assert(tracked == 12)
+MovimientoPorClicDB.questWorldMarker = nil
+print("Automatic world arrow")
+
+-- World arrow: its own size and, if wanted, its own design
+C_Navigation = {HasValidScreenPosition = function() return true end, WasClampedToScreen = function() return false end,
+    GetFrame = function() return UIParent end}
+MovimientoPorClicDB.questWorldMarker, MovimientoPorClicDB.arrowDesign, tracked = true, "orc", 12
+addon.RefreshArrow()
+local mark
+for _, frame in ipairs(objects) do if frame.icon and type(frame.icon) == "table" and frame.parent == UIParent then mark = frame end end
+assert(mark.shown and mark.size == 35 and mark.icon.texture:find("Orco"), "By default it is as before")
+MovimientoPorClicDB.worldMarkerSize, MovimientoPorClicDB.worldArrowDesign = 200, "gnome"
+addon.ApplyArrowDesign()
+assert(mark.size == 70 and mark.icon.texture:find("Gnomo") and addon.compassMarker.texture:find("Orco"),
+    "Only the world arrow changes")
+MovimientoPorClicDB.worldMarkerSize = 9000
+assert(addon.ReadNavigationSize("worldMarkerSize") == 300 and addon.ReadNavigationSize("questArrowSize") == 100)
+MovimientoPorClicDB.worldArrowDesign, MovimientoPorClicDB.worldMarkerSize = "same", nil
+addon.ApplyArrowDesign()
+assert(mark.size == 35 and mark.icon.texture:find("Orco"))
+MovimientoPorClicDB.questWorldMarker, MovimientoPorClicDB.arrowDesign = nil, nil
+print("World arrow size and design")
+
+-- Merchant: grey items and repairs
+local usedSlots, repairs, money = {}, 0, 50
+bagItems[0] = {{itemID = 60, itemName = "Broken fang", quality = 0}, {itemID = 61, itemName = "Lucky junk", quality = 0}}
+bagItems[1] = {{itemID = 62, itemName = "Sword", quality = 2}, {itemID = 63, itemName = "Unsellable", quality = 0, hasNoValue = true}}
+C_Container.UseContainerItem = function(bag, slot) usedSlots[#usedSlots + 1] = bag .. ":" .. slot end
+CanMerchantRepair = function() return true end
+GetRepairAllCost = function() return 100, true end
+GetMoney = function() return money end
+RepairAllItems = function() repairs = repairs + 1 end
+GetCoinTextureString = tostring
+MovimientoPorClicDB.bagFavorites = {[61] = true}
+fire("MERCHANT_SHOW")
+assert(#usedSlots == 0 and repairs == 0, "Selling and repairing are off by default")
+MovimientoPorClicDB.autoSellJunk, MovimientoPorClicDB.autoRepair = true, true
+shift = true
+fire("MERCHANT_SHOW")
+assert(#usedSlots == 0, "Shift skips the merchant")
+shift = false
+fire("MERCHANT_SHOW")
+assert(#usedSlots == 1 and usedSlots[1] == "0:1", "Only grey items with value that are not favorites")
+assert(repairs == 0, "Without money there is no repair")
+money = 500
+fire("MERCHANT_SHOW")
+assert(repairs == 1)
+MovimientoPorClicDB.autoSellJunk, MovimientoPorClicDB.autoRepair = nil, nil
+print("Junk selling and repairs at a merchant")
+
+-- Item level on equipment in the backpack
+Enum.ItemClass.Armor = 4
+bagItems[0] = {{itemID = 33, itemName = "Blade", iconFileID = 33, hyperlink = "item:33"}}
+bagItems[1] = nil
+C_Item.GetItemInfoInstant = function() return nil, nil, nil, nil, nil, 2 end
+C_Item.GetDetailedItemLevelInfo = function() return 17 end
+searchBox:SetText("")
+label.parent:SetChecked(false)
+addon.OpenBags()
+assert(visibleItem(33).level.text == 17)
+MovimientoPorClicDB.bagItemLevel = false
+addon.RefreshBags()
+assert(visibleItem(33).level.text == "")
+MovimientoPorClicDB.bagItemLevel = nil
+print("Item level on equipment")
+
+-- Quest item button
+C_QuestLog.GetLogIndexForQuestID = function(id) return id end
+local special = "|Hitem:700:|h[Totem]|h"
+GetQuestLogSpecialItemInfo = function() return special end
+C_Item.GetItemCount = function() return 1 end
+C_Item.GetItemIconByID = function(id) return id end
+C_Container.GetItemCooldown = function() return 0, 0 end
+tracked = 10
+addon.RefreshQuestItem()
+local use
+for _, frame in ipairs(objects) do if frame.name == "TrailwardQuestItemButton" then use = frame end end
+assert(use.shown and use.attributes.item == "item:700" and use.attributes["shift-type1"] == "")
+assert(use.parent == UIParent, "A secure button must not hang from the arrow")
+lockedDown, special = true, nil
+addon.RefreshQuestItem()
+assert(use.shown, "Nothing secure changes during combat")
+lockedDown = false
+bagItems[0] = {{itemID = 701, itemName = "Blackwood Totem"}}
+C_Item.GetItemInfoInstant = function() return nil, nil, nil, nil, nil, 12 end
+C_Item.GetItemSpell = function() return "Use" end
+C_QuestLog.GetQuestObjectives = function() return {} end
+addon.RefreshQuestItem()
+assert(not use.shown, "An item the quest does not name is not offered")
+GetQuestLogQuestText = function() return "Use the Blackwood Totem at the shrine.", "" end
+addon.RefreshQuestItem()
+assert(use.shown and use.attributes.item == "item:701")
+MovimientoPorClicDB.questItemButton = false
+addon.RefreshQuestItem()
+assert(not use.shown)
+MovimientoPorClicDB.questItemButton = nil
+print("Quest item button")
+
+-- WoW's cast bars get the frame without reading the cast
+local cast = new("StatusBar", base.UnitFrame)
+cast.Border = new("Texture", cast)
+base.UnitFrame.castBar = cast
+driver:OnEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+local castRim
+for _, frame in ipairs(objects) do if frame.parent == cast and frame.kind == "Frame" then castRim = frame end end
+assert(castRim.shown and cast.Border.alpha == 0)
+MovimientoPorClicDB.castFrame = false
+addon.RefreshBars()
+assert(not castRim.shown and cast.Border.alpha == 1, "Turning it off gives WoW's bar back")
+MovimientoPorClicDB.castFrame = nil
+print("Framed cast bars")
+
+-- Teammates with effects the player can dispel
+C_UnitAuras.GetAuraDataByIndex = function(unit, _, filter)
+    if unit == "party1" and filter == "HARMFUL|RAID" then return {dispelName = "Poison"} end
+end
+assert(addon.DispelColor("party1")[2] == 0.85 and not addon.DispelColor("party2"))
+assert(not addon.DispelColor("nameplate1"), "Only teammates")
+inRaid, IsInGroup = false, function() return true end
+MovimientoPorClicDB.barsGroup = true
+addon.RefreshBars()
+assert(visibleRows().party1.rim.texture.tint[2] == 0.85)
+MovimientoPorClicDB.dispelWarning = false
+addon.RefreshBars()
+assert(visibleRows().party1.rim.texture.tint[2] == 1)
+MovimientoPorClicDB.dispelWarning, MovimientoPorClicDB.barsGroup, IsInGroup = nil, false, nil
+addon.RefreshBars()
+print("Dispel outline on teammates")
+
 -- Every text in the code must be in every language, with the same placeholders.
-for _, name in ipairs({"MovimientoPorClic", "BarrasEnemigas", "Misiones", "Rutas", "Mochila", "Opciones", "Edicion"}) do
+for _, name in ipairs({"MovimientoPorClic", "BarrasEnemigas", "Misiones", "Rutas", "Mochila", "Vendedor", "Opciones", "Edicion"}) do
     local file = assert(io.open(root .. name .. ".lua", "rb"))
     local source = file:read("*a")
     file:close()

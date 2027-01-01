@@ -127,7 +127,7 @@ local function PaintThreat(meter, unit)
     local db = MovimientoPorClicDB
     local status = db.threatBorder ~= false and meter.border and IsInGroup and IsInGroup()
         and Public(UnitCanAttack("player", unit)) == true and Public(UnitThreatSituation("player", unit))
-    local color = threatColors[status]
+    local color = threatColors[status] or meter.border and addon.DispelColor and addon.DispelColor(unit)
     local framed = meter.rim and meter.rim:IsShown()
     if framed then
         if color then
@@ -565,6 +565,15 @@ local function UpdateEnemies(db)
     TrimList("enemy", used)
 end
 
+local function FrameCastBars()
+    addon.FrameCastBar(PlayerCastingBarFrame or CastingBarFrame)
+    for unit in pairs(units) do
+        local base = C_NamePlate.GetNamePlateForUnit(unit)
+        local frame = CanAccess(base) and base.UnitFrame
+        if CanAccess(frame) then addon.FrameCastBar(frame.castBar) end
+    end
+end
+
 local function Update()
     local db = MovimientoPorClicDB
     if not db then return end
@@ -575,6 +584,7 @@ local function Update()
     UpdatePlayer(db)
     UpdateGroup(db)
     UpdateEnemies(db)
+    FrameCastBars()
 
     local activeNative = {}
     for _, entries in ipairs({units, teammates}) do

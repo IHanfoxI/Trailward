@@ -15,6 +15,30 @@ local function Aura(unit, index)
     end
 end
 
+local dispelColors = {
+    Magic = {0.2, 0.6, 1}, Curse = {0.7, 0.3, 1}, Disease = {0.8, 0.55, 0.15}, Poison = {0.2, 0.85, 0.2},
+}
+
+-- The color of a harmful effect on a teammate that the player can dispel: WoW's RAID filter picks them.
+function addon.DispelColor(unit)
+    if MovimientoPorClicDB.dispelWarning == false
+        or not (unit:match("^party%d") or unit:match("^raid%d")) then return end
+    local kind
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return end
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, 1, "HARMFUL|RAID")
+        if not ok or not aura then return end
+        kind = Public(aura.dispelName)
+    elseif UnitDebuff then
+        local name, _, _, dispel = UnitDebuff(unit, 1, "RAID")
+        if not name then return end
+        kind = dispel
+    else
+        return
+    end
+    return dispelColors[kind] or dispelColors.Magic
+end
+
 local function Icon(frame, index)
     frame.effects = frame.effects or {}
     local icon = frame.effects[index]

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/Trailward-logo-dorado.png" alt="Brújula oscura con una flecha dorada y una gema rosa, logo de Trailward" width="120">
+<img src="assets/Trailward-logo-dorado.png" alt="Medallón de brújula de bronce con una flecha roja y un rubí, logo de Trailward" width="120">
 
 # 🧭 Trailward
 
@@ -61,12 +61,17 @@
 - 🔢 Ordena y numera las paradas de misión de tu zona en el mapa. La flecha muestra el progreso y avanza al completar el objetivo o entregar la misión, según el tipo de parada.
 - 🎨 Elige la flecha clásica o uno de los diez diseños, uno por raza.
 - 🧲 Usa una flecha ajustable, una brújula horizontal y una marca en el mundo cuando WoW proporciona un punto de seguimiento.
+- 🎯 Con **Poner la flecha en el mundo automáticamente**, Trailward sigue la misión más cercana y la marca sin que tengas que elegirla. Si eliges otra, respeta tu elección mientras la tengas en el registro. Viene apagado. En la sección **Flecha en el mundo** cambias su tamaño y le das un diseño distinto al de la flecha de arriba.
 - 📏 Consulta distancias en metros y kilómetros, con opción de usar yardas y millas.
+- 🧳 La ruta se guarda por personaje: sigue ahí después de recargar, desconectarte o cambiar de idioma. El orden de las paradas evita dejar una lejana para el final.
+- 🪄 Si la misión que sigues tiene un objeto usable, aparece un botón para usarlo. Muévelo con **Mayús + arrastrar**; durante el combate conserva el objeto que tenía.
 
 ### 🎒 Mochila
 
 - 🗂️ Agrupa equipamiento, consumibles, objetos de misión, materiales, recetas y otros objetos. Filtra por nombre o categoría y guarda favoritos.
 - 🧹 Activa el orden nativo de WoW al abrir la mochila o terminar de recoger botín. También puedes recibir un aviso cuando queden tres espacios libres o menos en las bolsas generales.
+- 🔢 Muestra el nivel de objeto sobre las armas y armaduras.
+- 💰 Al hablar con un vendedor puede vender los objetos grises y reparar. Ambas opciones vienen apagadas, los favoritos nunca se venden y **Mayús** las salta.
 
 ### ⚔️ Movimiento y misiones
 
@@ -82,6 +87,8 @@
 - 🧪 Tus propios efectos sobre el objetivo (Corrupción, Desgarrar, Hacer trizas, Picadura de serpiente…) aparecen como hasta cuatro iconos con su tiempo restante y acumulaciones. En grupo, un enemigo que te ataca se rodea de rojo, y de naranja cuando estás por quitarle la amenaza al tanque. Ambos se pueden apagar en **Enemigos**. WoW puede ocultar tus efectos en combate; mientras lo haga, sus iconos no aparecen.
 - ✋ Mueve tus barras con el ratón en el modo edición: ábrelo en **Personaje propio** o escribe `/trailward editar`.
 - 💫 Activa o desactiva cada efecto: destello en la punta, brillo, movimiento suave, estela al perder vida y pulso con poca vida.
+- ⏳ Las barras de lanzamiento de WoW, la tuya y las de los enemigos, llevan el marco elegido.
+- 💊 En grupo, un compañero con un efecto que puedes disipar se rodea del color del efecto (magia, maldición, enfermedad o veneno). Mientras WoW oculte los efectos en combate, el aviso no aparece.
 
 ## 🧪 Pruebas internas
 

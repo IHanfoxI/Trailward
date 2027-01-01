@@ -127,6 +127,7 @@ local function OpenQuestMenu(self)
                 local questID = info.questID
                 menu:CreateButton(info.title, function()
                     if addon.StopRoute then addon.StopRoute(false, true) end
+                    if MovimientoPorClicCharDB then MovimientoPorClicCharDB.autoTracked = nil end
                     C_SuperTrack.SetSuperTrackedQuestID(questID)
                     addon.RefreshArrow()
                 end)
@@ -159,6 +160,58 @@ local function GetMapDimensions(map)
 end
 addon.GetMapDimensions = GetMapDimensions
 
+local function NearestQuest(quests, x, y, width, height)
+    local nearest, distance
+    for _, poi in ipairs(quests) do
+        if poi.questID and poi.questID > 0 and IsCoordinate(poi.x) and IsCoordinate(poi.y) then
+            local dx, dy = (poi.x - x) * width, (poi.y - y) * height
+            local squared = dx * dx + dy * dy
+            if not distance or squared < distance then nearest, distance = poi, squared end
+        end
+    end
+    return nearest, distance
+end
+
+-- WoW only places the world arrow on something it tracks, so with the automatic arrow Trailward tracks the
+-- nearest quest itself. A quest the player picks stays until it leaves the log. Routes do their own tracking.
+local function AutoTrack(map, quests, x, y, tracked)
+    local db = MovimientoPorClicDB
+    if not db.autoWorldArrow or not db.questWorldMarker or InCombatLockdown()
+        or addon.HasRoute and addon.HasRoute() or C_SuperTrack.IsSuperTrackingUserWaypoint() then return end
+    MovimientoPorClicCharDB = MovimientoPorClicCharDB or {}
+    local char = MovimientoPorClicCharDB
+    local tracking = PublicNumber(tracked) and tracked > 0
+    if tracking and tracked ~= char.autoTracked and C_QuestLog.IsOnQuest(tracked) then return end
+
+    local width, height = GetMapDimensions(map)
+    width, height = width or 1, height or 1
+    local best, distance = NearestQuest(quests, x, y, width, height)
+    if not best then return end
+    -- Stay on the current quest unless another is clearly closer, so the arrow does not jump back and forth.
+    for _, poi in ipairs(quests) do
+        if poi.questID == tracked then
+            local _, current = NearestQuest({poi}, x, y, width, height)
+            if current and distance > current * 0.49 then best = poi end
+        end
+    end
+    -- Saved first: tracking fires an event that picks the destination again.
+    char.autoTracked = best.questID
+    if best.questID ~= tracked then C_SuperTrack.SetSuperTrackedQuestID(best.questID) end
+    return best.questID
+end
+
+-- Turning the option on takes over whatever quest is tracked now.
+function addon.SetAutoWorldArrow(enabled)
+    local db = MovimientoPorClicDB
+    db.autoWorldArrow = enabled
+    if enabled then
+        db.questWorldMarker = true
+        MovimientoPorClicCharDB = MovimientoPorClicCharDB or {}
+        MovimientoPorClicCharDB.autoTracked = C_SuperTrack.GetSuperTrackedQuestID()
+    end
+    addon.RefreshArrow()
+end
+
 local function PickDestination(map, x, y)
     local stop, index, total
     if addon.GetRouteStop then stop, index, total = addon.GetRouteStop(map) end
@@ -174,6 +227,8 @@ local function PickDestination(map, x, y)
     end
 
     local quests = C_QuestLog.GetQuestsOnMap(map) or {}
+    local automatic = AutoTrack(map, quests, x, y, tracked)
+    if automatic then tracked, tracksQuest = automatic, true end
     if tracksQuest then
         local qx, qy = C_QuestLog.GetNextWaypointForMap(tracked, map)
         local title = C_QuestLog.GetTitleForQuestID(tracked) or L("Tracked quest")
@@ -186,16 +241,8 @@ local function PickDestination(map, x, y)
         return
     end
 
-    local nearest, distance
     local width, height = GetMapDimensions(map)
-    width, height = width or 1, height or 1
-    for _, poi in ipairs(quests) do
-        if poi.questID and poi.questID > 0 and IsCoordinate(poi.x) and IsCoordinate(poi.y) then
-            local dx, dy = (poi.x - x) * width, (poi.y - y) * height
-            local squared = dx * dx + dy * dy
-            if not distance or squared < distance then nearest, distance = poi, squared end
-        end
-    end
+    local nearest = NearestQuest(quests, x, y, width or 1, height or 1)
     if nearest then
         return nearest.x, nearest.y, C_QuestLog.GetTitleForQuestID(nearest.questID) or L("Nearby quest"), nearest.questID
     end
@@ -216,8 +263,8 @@ addon.arrowDesigns = {
     {key = "windshaper", name = "Windshaper Skyborne", file = "Formavientos"},
 }
 
-function addon.ReadArrowDesign()
-    local saved = MovimientoPorClicDB and MovimientoPorClicDB.arrowDesign
+function addon.ReadArrowDesign(key)
+    local saved = MovimientoPorClicDB and MovimientoPorClicDB[key or "arrowDesign"]
     for _, design in ipairs(addon.arrowDesigns) do
         if design.key == saved then return design end
     end
@@ -228,11 +275,21 @@ function addon.ArrowTexture(design)
     return "Interface\\AddOns\\MovimientoPorClic\\" .. (design.file and "Flechas\\" .. design.file or "Flecha")
 end
 
+-- The world arrow looks like the one above unless it is given a design of its own.
+local function StyleWorldMarker()
+    if not marker then return end
+    local db = MovimientoPorClicDB
+    local own = db and db.worldArrowDesign and db.worldArrowDesign ~= "same"
+    marker.icon:SetTexture(addon.ArrowTexture(addon.ReadArrowDesign(own and "worldArrowDesign" or nil)))
+    local size = 35 * addon.ReadNavigationSize("worldMarkerSize") / 100
+    marker:SetSize(size, size)
+end
+
 function addon.ApplyArrowDesign()
     local texture = addon.ArrowTexture(addon.ReadArrowDesign())
     pointer:SetTexture(texture)
     addon.compassMarker:SetTexture(texture)
-    if marker then marker.icon:SetTexture(texture) end
+    StyleWorldMarker()
 end
 
 local function DrawWorldMarker(db, active)
@@ -250,7 +307,6 @@ local function DrawWorldMarker(db, active)
     end
     if not marker then
         marker = CreateFrame("Frame", nil, UIParent)
-        marker:SetSize(35, 35)
         marker:SetFrameStrata("LOW")
         marker.icon = marker:CreateTexture(nil, "ARTWORK")
         marker.icon:SetAllPoints()
@@ -360,11 +416,14 @@ end)
 
 local minSize, maxSize, stepSize, defaultSize = 60, 150, 5, 100
 addon.navigationSize = {minimum = minSize, maximum = maxSize, step = stepSize, default = defaultSize}
+-- A percentage too. It is small to begin with, so it can grow more than the others.
+addon.worldMarkerSize = {minimum = 50, maximum = 300, step = 10, default = 100}
 
 function addon.ReadNavigationSize(key)
+    local range = key == "worldMarkerSize" and addon.worldMarkerSize or addon.navigationSize
     local saved = MovimientoPorClicDB and MovimientoPorClicDB[key]
-    local size = type(saved) == "number" and saved == saved and saved or defaultSize
-    return math.max(minSize, math.min(maxSize, math.floor(size / stepSize + 0.5) * stepSize))
+    local size = type(saved) == "number" and saved == saved and saved or range.default
+    return math.max(range.minimum, math.min(range.maximum, math.floor(size / range.step + 0.5) * range.step))
 end
 
 function addon.ApplyNavigationSizes()
@@ -450,7 +509,12 @@ function addon.ToggleNavigationPreview(onFinish)
 end
 done:SetScript("OnClick", addon.ToggleNavigationPreview)
 
+function addon.DestinationQuest()
+    return selected.questID
+end
+
 function addon.ResetNavigationPositions()
+    addon.ResetQuestItemPosition()
     MovimientoPorClicDB.arrowPosition = nil
     MovimientoPorClicDB.compassPosition = nil
     addon.RefreshArrow()

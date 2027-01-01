@@ -38,10 +38,38 @@ local function ZoneQuests(mapID)
     return quests
 end
 
+-- Nearest neighbour can leave a far stop for last: reverse stretches while that shortens the walk (2-opt).
+local function Uncross(stops, start, width, height)
+    local function Length(a, b)
+        local dx, dy = (a.x - b.x) * width, (a.y - b.y) * height
+        return math.sqrt(dx * dx + dy * dy)
+    end
+    local improved = true
+    while improved do
+        improved = false
+        for first = 1, #stops - 1 do
+            for last = first + 1, #stops do
+                local before, after = stops[first - 1] or start, stops[last + 1]
+                local gain = Length(before, stops[first]) - Length(before, stops[last])
+                if after then gain = gain + Length(stops[last], after) - Length(stops[first], after) end
+                if gain > 1e-9 then
+                    local low, high = first, last
+                    while low < high do
+                        stops[low], stops[high] = stops[high], stops[low]
+                        low, high = low + 1, high - 1
+                    end
+                    improved = true
+                end
+            end
+        end
+    end
+    return stops
+end
+
 local function OrderStops(mapID, stops, x, y)
     local width, height = addon.GetMapDimensions(mapID)
     width, height = width or 1, height or 1
-    local ordered = {}
+    local ordered, start = {}, {x = x, y = y}
     while #stops > 0 do
         local nearest, best = 1, math.huge
         for index, stop in ipairs(stops) do
@@ -53,7 +81,7 @@ local function OrderStops(mapID, stops, x, y)
         ordered[#ordered + 1] = stop
         x, y = stop.x, stop.y
     end
-    return ordered
+    return Uncross(ordered, start, width, height)
 end
 
 local function CreatePin()
@@ -113,6 +141,11 @@ local function RefreshMap()
     overlay:Show()
 end
 
+local function SaveRoute()
+    MovimientoPorClicCharDB = MovimientoPorClicCharDB or {}
+    MovimientoPorClicCharDB.route = route
+end
+
 local function RestoreTracking()
     if not pendingRestore or InCombatLockdown() then return end
     local previous = pendingRestore
@@ -137,6 +170,7 @@ function addon.StopRoute(finished, changingTarget)
     end
     pendingRestore = not changingTarget and route.previous or nil
     route = nil
+    SaveRoute()
     RestoreTracking()
     RefreshMap()
     addon.RefreshArrow()
@@ -173,7 +207,22 @@ local function RefreshRoute()
     addon.RefreshArrow()
 end
 
+-- Waits until the quest log confirms a stop: it can still be empty right after logging in.
+local function ResumeRoute()
+    local saved = MovimientoPorClicCharDB and MovimientoPorClicCharDB.route
+    if route or not saved or type(saved.stops) ~= "table" or type(saved.previous) ~= "table" then return end
+    for index = saved.index, #saved.stops do
+        if C_QuestLog.IsOnQuest(saved.stops[index].questID) then
+            -- Whatever WoW tracks after loading is not the player giving up on the route.
+            saved.previous.owned = nil
+            route = saved
+            return
+        end
+    end
+end
+
 local function ScheduleRouteRefresh()
+    ResumeRoute()
     if not route or pendingRefresh then return end
     pendingRefresh = true
     C_Timer.After(0, function()
@@ -205,7 +254,12 @@ local function StartRoute(mapID, choices)
         },
     }
     pendingRestore = nil
+    SaveRoute()
     RefreshRoute()
+end
+
+function addon.HasRoute()
+    return route ~= nil
 end
 
 function addon.GetRouteStop(mapID)

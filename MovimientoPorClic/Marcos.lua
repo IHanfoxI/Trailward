@@ -33,6 +33,45 @@ function addon.AddRim(parent, region)
     return rim
 end
 
+local castRims = {}
+
+-- Frames one of WoW's own cast bars. As a child it shows and hides with the bar, and nothing about the
+-- cast is read: other units' casts are protected.
+function addon.FrameCastBar(bar)
+    if not bar or bar.IsForbidden and bar:IsForbidden() then return end
+    local style = MovimientoPorClicDB.castFrame ~= false and addon.FrameStyle()
+    local rim, border = castRims[bar], bar.Border
+    if not style or not style.texture then
+        if rim then
+            rim:Hide()
+            if border and rim.borderAlpha then border:SetAlpha(rim.borderAlpha) end
+        end
+        return
+    end
+    if not rim then
+        rim = CreateFrame("Frame", nil, bar)
+        -- Thinner than around a health bar: cast bars are low and sit right below it.
+        rim:SetScale(0.35)
+        rim.texture = rim:CreateTexture(nil, "OVERLAY")
+        rim.texture:SetAllPoints()
+        castRims[bar] = rim
+    end
+    if rim.style ~= style then
+        rim.style = style
+        rim.texture:SetTexture(media .. style.texture)
+        rim.texture:SetTextureSliceMargins(style.sliceX, style.sliceY, style.sliceX, style.sliceY)
+        rim:ClearAllPoints()
+        rim:SetPoint("TOPLEFT", bar, "TOPLEFT", -style.x * 2, style.y * 2)
+        rim:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", style.x * 2, -style.y * 2)
+    end
+    rim:Show()
+    -- WoW's own border would show inside the frame.
+    if border then
+        rim.borderAlpha = rim.borderAlpha or Public(border:GetAlpha())
+        border:SetAlpha(0)
+    end
+end
+
 function addon.ReadFrameStyle()
     local key = MovimientoPorClicDB.barFrame
     return styles[key] and key or "classic"

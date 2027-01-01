@@ -326,15 +326,20 @@ local function BuildGeneral()
 end
 
 local function BuildNavigation()
-    local page = Page(L("Navigation"), L("Arrow, compass, world marker, and routes"), "INV_Misc_Map_01")
+    local page = Page(L("Navigation"), L("Arrow, compass, and routes"), "INV_Misc_Map_01")
     local size, read = addon.navigationSize, addon.ReadNavigationSize
     Section(page, L("On-screen navigation"))
     Toggle(page, L("Show the quest arrow"), "questArrow", addon.RefreshArrow)
     Stepper(page, L("Arrow size"), "questArrowSize", size, read, addon.ApplyNavigationSizes, "%")
     Toggle(page, L("Show the horizontal compass"), "questCompass", addon.RefreshArrow)
     Stepper(page, L("Compass size"), "questCompassSize", size, read, addon.ApplyNavigationSizes, "%")
-    Toggle(page, L("Show the world marker and announce arrival"), "questWorldMarker", addon.RefreshArrow)
     Toggle(page, L("Use yards and miles"), "imperialDistance", addon.RefreshArrow)
+    Choice(page, L("Quest item button (Shift-drag to move)"),
+        function() return MovimientoPorClicDB.questItemButton ~= false end,
+        function(value)
+            MovimientoPorClicDB.questItemButton = value
+            addon.RefreshQuestItem()
+        end)
     Section(page, L("Arrow design"))
     ArrowPicker(page)
     Section(page, L("Arrow and compass position"))
@@ -348,12 +353,43 @@ local function BuildNavigation()
     Note(page, L("You can also open Route from the world map."))
 end
 
+local function BuildWorldArrow()
+    local page = Page(L("World arrow"), L("The marker over your destination in the world"), "Ability_Hunter_SniperShot")
+    Section(page, L("World arrow"))
+    Toggle(page, L("Show the world marker and announce arrival"), "questWorldMarker", addon.RefreshArrow)
+    Choice(page, L("Set the world arrow automatically"),
+        function() return MovimientoPorClicDB.autoWorldArrow == true and MovimientoPorClicDB.questWorldMarker == true end,
+        addon.SetAutoWorldArrow)
+    Stepper(page, L("Size"), "worldMarkerSize", addon.worldMarkerSize, addon.ReadNavigationSize,
+        addon.ApplyArrowDesign, "%")
+    local designs = {{key = "same", label = L("Same as the top arrow")}}
+    for _, design in ipairs(addon.arrowDesigns) do
+        designs[#designs + 1] = {key = design.key, label = L(design.name)}
+    end
+    Dropdown(page, L("Arrow design"), designs,
+        function() return MovimientoPorClicDB.worldArrowDesign or "same" end,
+        function(value)
+            MovimientoPorClicDB.worldArrowDesign = value
+            addon.ApplyArrowDesign()
+        end)
+end
+
 local function BuildBackpack()
     local page = Page(L("Backpack"), L("B shortcut, auto-sort, and bag space alert"), "INV_Misc_Bag_08")
     Section(page, L("Inventory"))
     Toggle(page, L("Open the categorized backpack with B"), "bagCategoriesOnB", addon.RefreshBagShortcut)
     Toggle(page, L("Sort bags when opening the backpack or looting"), "autoSortBags")
     Toggle(page, L("Warn when three or fewer general bag slots are free"), "bagSpaceWarning", addon.CheckBagSpace)
+    Choice(page, L("Show item level on equipment"),
+        function() return MovimientoPorClicDB.bagItemLevel ~= false end,
+        function(value)
+            MovimientoPorClicDB.bagItemLevel = value
+            addon.RefreshBags()
+        end)
+    Section(page, L("At a merchant"))
+    Toggle(page, L("Sell grey items automatically"), "autoSellJunk")
+    Toggle(page, L("Repair automatically"), "autoRepair")
+    Note(page, L("Hold Shift to skip both. Favorites are never sold."))
     Section(page, L("Categorized backpack"))
     ButtonRow(page, {L("View categories"), function()
         window:Hide()
@@ -404,8 +440,16 @@ local function BuildGroupBars()
     ResourceToggle(page, "barsGroupPower", "barsGroup")
     PlaceDropdown(page, "groupPlace", "list")
     HealthTextDropdown(page, "groupHealthText", "ambos")
+    Choice(page, L("Outline teammates with effects I can dispel"),
+        function() return MovimientoPorClicDB.dispelWarning ~= false end,
+        function(value)
+            MovimientoPorClicDB.dispelWarning = value
+            addon.RefreshBars()
+        end)
     ListButtons(page, "group")
     Note(page, L("If WoW blocks your teammates' nameplates, as in dungeons, use the list."))
+    page.y = page.y - 14
+    Note(page, L("WoW can hide effects in combat. While it does, the dispel outline cannot show."))
 end
 
 local function BuildEnemyBars()
@@ -453,6 +497,12 @@ local function BuildEffects()
         addon.RefreshBars()
     end)
     Note(page, L("The arcs beside your character take a thin edge in the frame's color."))
+    Choice(page, L("Frame WoW's cast bars too"),
+        function() return MovimientoPorClicDB.castFrame ~= false end,
+        function(value)
+            MovimientoPorClicDB.castFrame = value
+            addon.RefreshBars()
+        end)
     Section(page, L("Effects"))
     for _, effect in ipairs({
         {"barFlare", L("Bright flare at the tip")},
@@ -538,6 +588,7 @@ local function CreateWindow()
 
     BuildGeneral()
     BuildNavigation()
+    BuildWorldArrow()
     BuildBackpack()
     BuildPlayerBars()
     BuildGroupBars()
