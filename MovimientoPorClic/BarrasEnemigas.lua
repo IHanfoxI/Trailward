@@ -122,13 +122,21 @@ end
 -- WoW's threat states: 1 about to pull it, 2 and 3 it attacks the player.
 local threatColors = {[1] = {1, 0.6, 0.1}, [2] = {1, 0.15, 0.1}, [3] = {1, 0.15, 0.1}}
 
--- An outline outside the black border, so it still shows against a red bar.
+-- Tints the frame, or without one draws an outline outside the black border, which shows against a red bar.
 local function PaintThreat(meter, unit)
     local db = MovimientoPorClicDB
     local status = db.threatBorder ~= false and meter.border and IsInGroup and IsInGroup()
         and Public(UnitCanAttack("player", unit)) == true and Public(UnitThreatSituation("player", unit))
     local color = threatColors[status]
-    if not color then
+    local framed = meter.rim and meter.rim:IsShown()
+    if framed then
+        if color then
+            meter.rim.texture:SetVertexColor(color[1], color[2], color[3])
+        else
+            meter.rim.texture:SetVertexColor(1, 1, 1)
+        end
+    end
+    if framed or not color then
         if meter.threat then meter.threat:Hide() end
         return
     end
@@ -154,7 +162,6 @@ local function UpdateBars(frame, unit, entry, healthFormat, allowPower)
     addon.SetMeter(frame.health, health, maximum, true, ReadHealthCurve, unit)
     if addon.UpdateKill then addon.UpdateKill(frame.health, unit, health, maximum) end
     if addon.UpdateEffects then addon.UpdateEffects(frame, unit) end
-    PaintThreat(frame.health, unit)
     UpdateHealthText(frame.healthText, unit, healthFormat, health, maximum)
 
     local showPower = false
@@ -177,6 +184,8 @@ local function UpdateBars(frame, unit, entry, healthFormat, allowPower)
         end
     end
     frame.power:SetShown(showPower)
+    addon.UpdateFrame(frame, unit, showPower)
+    PaintThreat(frame.health, unit)
     return true
 end
 
@@ -190,14 +199,23 @@ local function GetOverlay(base, name)
         overlay.power = addon.CreateMeter(overlay, plateWidth, 4)
         overlay.power:SetPoint("BOTTOM")
         overlay.healthText = CreateText(overlay.health.top, "GameFontHighlightSmall")
-        overlay.healthText:SetPoint("CENTER")
         overlay.name = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        overlay.name:SetPoint("TOP", overlay, "BOTTOM", 0, -2)
         overlays[base] = overlay
     end
-    if overlay.anchorName ~= name then
+    local style = addon.FrameStyle()
+    if overlay.anchorName ~= name or overlay.anchorStyle ~= style then
+        overlay.anchorStyle = style
+        overlay.name:ClearAllPoints()
+        if style.texture then
+            overlay.name:SetPoint("BOTTOM", overlay, "TOP", 0, style.y + 2)
+        else
+            overlay.name:SetPoint("TOP", overlay, "BOTTOM", 0, -2)
+        end
         overlay:ClearAllPoints()
-        if name and pcall(overlay.SetPoint, overlay, "BOTTOM", name, "TOP", 0, 3) then
+        -- With a frame the bars take the place of WoW's own, under the name.
+        if name and style.texture and pcall(overlay.SetPoint, overlay, "TOP", name, "BOTTOM", 0, -style.y - 1) then
+            overlay.anchorName = name
+        elseif name and pcall(overlay.SetPoint, overlay, "BOTTOM", name, "TOP", 0, 3) then
             overlay.anchorName = name
         else
             overlay:SetPoint("BOTTOM", base, "TOP", 0, name and 12 or 5)
@@ -231,6 +249,7 @@ local function RefreshPlate(unit, entry, show, color, healthFormat, allowPower)
             overlay.health:SetPoint("BOTTOM", overlay, "BOTTOM", 0, healthOffset)
             overlay.healthOffset = healthOffset
         end
+        overlay:SetHeight(overlay.frameStyle.plate + healthOffset)
         overlay.name:SetShown(not name)
         if not name then
             local unitName = UnitName(unit)
@@ -239,6 +258,14 @@ local function RefreshPlate(unit, entry, show, color, healthFormat, allowPower)
         end
         overlay:Show()
         overlay.used = true
+        -- WoW's level sits where the framed bars end, and they show it themselves.
+        local badge = overlay.frameStyle.texture and frame.PlayerLevelDiffFrame
+        local badgeAlpha = CanAccess(badge) and (originalAlpha[badge] or Public(badge:GetAlpha()))
+        if badgeAlpha then
+            originalAlpha[badge] = badgeAlpha
+            badge:SetAlpha(0)
+            entry.badge = badge
+        end
     end
 
     originalAlpha[native] = alpha
@@ -253,15 +280,11 @@ local function CreateRow(parent, color)
     row:SetSize(rowWidth, 27)
     row:Hide()
     row.health = addon.CreateMeter(row, rowWidth, 22)
-    row.health:SetPoint("TOP")
     row.power = addon.CreateMeter(row, rowWidth, 4)
     row.power:SetPoint("BOTTOM")
     addon.PaintMeter(row.health, color[1], color[2], color[3])
     row.healthText = CreateText(row.health.top, "GameFontHighlightSmall")
-    row.healthText:SetPoint("RIGHT", -5, 0)
     row.name = CreateText(row.health.top, "GameFontHighlightSmall")
-    row.name:SetPoint("LEFT", 5, 0)
-    row.name:SetPoint("RIGHT", -86, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetMaxLines(1)
     return row
@@ -312,9 +335,16 @@ local function ListRow(list, index)
     local row = list.rows[index]
     if not row then
         row = CreateRow(list, list.settings.color)
-        row:SetPoint("TOPLEFT", list, "BOTTOMLEFT", math.floor((index - 1) / 10) * (rowWidth + 10),
-            -4 - ((index - 1) % 10) * rowStep)
         list.rows[index] = row
+    end
+    local style = addon.FrameStyle()
+    if row.placedStyle ~= style then
+        row.placedStyle = style
+        -- Frames need room around each bar, and the level at its end.
+        local across, down = style.texture and 44 or 10, style.texture and 5 or 0
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", list, "BOTTOMLEFT", math.floor((index - 1) / 10) * (rowWidth + across),
+            -4 - down - ((index - 1) % 10) * (rowStep + down))
     end
     return row
 end
@@ -526,7 +556,7 @@ local function Update()
     if not db then return end
     for _, overlay in pairs(overlays) do overlay.used = false end
     for _, entries in ipairs({units, teammates}) do
-        for _, entry in pairs(entries) do entry.native = nil end
+        for _, entry in pairs(entries) do entry.native, entry.badge = nil, nil end
     end
     UpdatePlayer(db)
     UpdateGroup(db)
@@ -536,6 +566,7 @@ local function Update()
     for _, entries in ipairs({units, teammates}) do
         for _, entry in pairs(entries) do
             if entry.native then activeNative[entry.native] = true end
+            if entry.badge then activeNative[entry.badge] = true end
         end
     end
     for _, overlay in pairs(overlays) do

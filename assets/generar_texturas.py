@@ -55,6 +55,56 @@ def pill(w, h):
     return r - np.hypot(dx, y - h / 2) + 0.5
 
 
+def metal(stops, v):
+    """Colour at each height v (0 top, 1 bottom) of a vertical metal gradient."""
+    at = [stop[0] for stop in stops]
+    return np.stack([np.interp(v, at, [stop[1][c] for stop in stops]) for c in range(3)], axis=-1)
+
+
+BRONZE = ((0, (238, 204, 132)), (0.45, (158, 112, 54)), (1, (84, 54, 24)))
+STEEL = ((0, (214, 220, 228)), (0.45, (122, 130, 142)), (1, (58, 64, 74)))
+
+
+def save_rim(name, distance, width, stops):
+    """A bevelled rim, two texels per unit. distance: texels outside the hole, negative inside it."""
+    h, w = distance.shape
+    v = np.repeat(np.linspace(0, 1, h)[:, None], w, axis=1)
+    across = np.clip(distance / width, 0, 1)
+    shade = 0.72 + 0.5 * np.exp(-((across - 0.55) / 0.2) ** 2)
+    dark = np.clip(np.maximum(1.6 - distance, distance - width + 2.2), 0, 1)[..., None]
+    rgb = np.clip(metal(stops, v) * shade[..., None], 0, 255) * (1 - dark) + np.array([14, 9, 6]) * dark
+    alpha = np.clip(distance + 0.5, 0, 1) * np.clip(width - distance + 0.5, 0, 1)
+    Image.fromarray(np.dstack([rgb, alpha * 255]).round().astype(np.uint8), "RGBA").save(
+        OUT + name + ".tga", compression=None)
+
+
+def frames():
+    """Frames of the flat bars. Marcos.lua repeats their padding and slice margins."""
+    x, y = np.meshgrid(np.abs(np.arange(64) - 31.5), np.abs(np.arange(64) - 31.5))
+
+    def rounded(padding, radius):
+        half = 32 - padding - radius
+        dx, dy = x - half, y - half
+        return np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0) - radius
+
+    save_rim("MarcoClasico", rounded(10, 3), 10, BRONZE)
+    plain = rounded(5, 7)
+    save_rim("MarcoMinimalista", plain, 5, ((0, (52, 52, 58)), (1, (20, 20, 24))))
+
+    # Steel: the ends are points, filled between the tip and the bar.
+    tip = (x - 8) * 0.88 + y * 0.47
+    body = np.maximum(y - 22, tip - 10)
+    rim = np.clip(body, 0, None)
+    hole = np.maximum(x - 8, y - 22)
+    save_rim("MarcoAcero", np.where(hole <= 0, hole, np.maximum(rim, 0.8)), 10, STEEL)
+
+    save_rim("Medallon", np.maximum(np.hypot(x, y) - 21, 1), 10, BRONZE)
+    v = np.linspace(0, 1, 32)
+    gloss = 0.80 + 0.20 * np.exp(-((v - 0.22) / 0.16) ** 2) - 0.14 * np.clip((v - 0.6) / 0.4, 0, 1)
+    gray = np.repeat((gloss * 255).round().astype(np.uint8)[:, None], 32, axis=1)
+    Image.fromarray(np.dstack([gray] * 3 + [np.full_like(gray, 255)]), "RGBA").save(OUT + "Relleno.tga", compression=None)
+
+
 SIZE, SCALE = 128, 6
 N = SIZE * SCALE
 LIGHT = np.array([-0.45, -0.62, 0.64])
@@ -391,6 +441,7 @@ if __name__ == "__main__":
     save("Destello", flare())
     save("Pildora", pill(64, 32))
     save("Circulo", pill(32, 32))
+    frames()
     for draw in (classic, human, dwarf, night_elf, gnome, high_order, orc, undead, tauren, troll, windshaper):
         draw()
     logo()

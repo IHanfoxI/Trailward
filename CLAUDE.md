@@ -32,6 +32,8 @@ Every file starts with `local _, addon = ...`. The shared `addon` table is the o
 
 `Medidores.lua` draws every bar through `CreateMeter`/`PaintMeter`/`SetMeter`, including the optional effects. Values can be protected, so whatever follows the fill is anchored to the fill texture, and the arc flare and low-health pulse use WoW curves (`C_CurveUtil`) instead of arithmetic. The arc geometry is repeated in `assets/generar_texturas.py`; change both together.
 
+**Frames (`Marcos.lua`).** Draws the chosen frame (`barFrame`) around the flat bars, never the arcs. `UpdateFrame` restyles a bar the next time it is updated, so changing the setting only needs `RefreshBars`. Over nameplates, a framed bar goes under the name and WoW's own level is hidden like its health bar, because the frame shows it. Padding and slice margins are repeated in `frames()` in `assets/generar_texturas.py`; change both together.
+
 **Settings (`Opciones.lua`).** A standalone window built on first use by `addon.OpenOptions`; WoW's own settings only list a button that opens it. Every control adds a function to its page's `sync` list, and `Sync()` runs them all on open, page change and every edit. Don't rely on `OnShow` for this: WoW doesn't fire it for a frame that is already shown, which once made active options look disabled.
 
 **Edit mode (`Edicion.lua`).** Moves the player's bars with the mouse. A drag is saved as an offset from the place that the distance and height settings give (`PlayerPieceHome`), so both ways of moving them work together. Hiding the toolbar always ends it, whether by Done, Escape or combat.

@@ -441,6 +441,17 @@ end
 
 local function BuildEffects()
     local page = Page(L("Bar effects"), L("These effects apply to every Trailward bar"), "Spell_Holy_HolyBolt")
+    Section(page, L("Frame"))
+    Dropdown(page, L("Frame style"), {
+        {key = "classic", label = L("Classic bronze")},
+        {key = "steel", label = L("Steel")},
+        {key = "minimal", label = L("Minimal")},
+        {key = "flat", label = L("No frame")},
+    }, addon.ReadFrameStyle, function(value)
+        MovimientoPorClicDB.barFrame = value
+        addon.RefreshBars()
+    end)
+    Note(page, L("The arcs beside your character keep their own look."))
     Section(page, L("Effects"))
     for _, effect in ipairs({
         {"barFlare", L("Bright flare at the tip")},

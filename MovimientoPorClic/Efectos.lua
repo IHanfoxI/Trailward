@@ -35,16 +35,12 @@ local function Icon(frame, index)
     icon.count = icon:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     icon.count:SetPoint("BOTTOMRIGHT", 2, -2)
     if index == 1 then
-        -- Above a nameplate bar; beside a list row, where the row above would cover it.
-        if frame.listRow then
-            icon:SetPoint("LEFT", frame.health, "RIGHT", 5, 0)
-        else
-            icon:SetPoint("BOTTOMLEFT", frame.health, "TOPLEFT", 0, 5)
-        end
+        frame.effects[1] = icon
+        addon.PlaceEffects(frame)
     else
         icon:SetPoint("LEFT", frame.effects[index - 1], "RIGHT", 3, 0)
+        frame.effects[index] = icon
     end
-    frame.effects[index] = icon
     return icon
 end
 

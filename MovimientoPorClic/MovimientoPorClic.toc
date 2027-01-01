@@ -20,6 +20,7 @@ Idiomas\zhCN.lua
 Idiomas\zhTW.lua
 MovimientoPorClic.lua
 Medidores.lua
+Marcos.lua
 BarrasEnemigas.lua
 Remate.lua
 Efectos.lua

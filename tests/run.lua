@@ -49,6 +49,7 @@ function methods:SetFrameLevel(value) self.level = value end
 function methods:SetTexture(value) self.texture = value end
 function methods:SetCooldown(start, duration) self.cooldown = {start, duration} end
 function methods:SetColorTexture(...) self.color = {...} end
+function methods:SetVertexColor(...) self.tint = {...} end
 function methods:SetPoint(...) self.point = {...} end
 function methods:GetFont() return "Example", 10 end
 function methods:SetupMenu(callback) self.menu = callback end
@@ -74,8 +75,8 @@ function methods:HasItem() return self.hasItem end
 function methods:SetItemButtonTexture(value) self.icon = value end
 function methods:GenerateMenu() self.generated = true end
 for _, name in ipairs({"SetSize", "SetWidth", "SetHeight", "SetAllPoints",
-    "ClearAllPoints", "SetDrawEdge", "SetGradient", "SetBlendMode", "AddMaskTexture",
-    "SetOrientation", "SetTexCoord", "SetVertexColor", "SetToplevel", "SetFontObject",
+    "ClearAllPoints", "SetTextureSliceMargins", "SetDrawEdge", "SetGradient", "SetBlendMode", "AddMaskTexture",
+    "SetOrientation", "SetTexCoord", "SetToplevel", "SetFontObject",
     "SetHighlightFontObject", "CopyFontObject", "RegisterForClicks", "EnableMouseWheel", "StartMoving", "Raise", "SetNormalFontObject", "SetDisabledFontObject",
     "SetFont", "SetJustifyH",
     "SetMaxLines", "SetTextColor", "SetDefaultText", "SetValueStep", "SetObeyStepOnDrag",
@@ -97,6 +98,8 @@ base.UnitFrame = new("Frame", base)
 base.UnitFrame.name = base.UnitFrame:CreateFontString()
 base.UnitFrame.healthBar = new("StatusBar", base.UnitFrame)
 local native = base.UnitFrame.healthBar
+base.UnitFrame.PlayerLevelDiffFrame = new("Frame", base.UnitFrame)
+local badge = base.UnitFrame.PlayerLevelDiffFrame
 friendBase = new("Frame", UIParent)
 friendBase.UnitFrame = new("Frame", friendBase)
 friendBase.UnitFrame.name = friendBase.UnitFrame:CreateFontString()
@@ -125,6 +128,8 @@ UnitPower = function(unit) return tokens[unit][3] end
 UnitPowerMax = function(unit) return tokens[unit][4] end
 UnitPowerType = function(unit) return 0, tokens[unit][5] end
 UnitName = function(unit) return unit end
+local enemyLevel = 21
+UnitLevel = function() return enemyLevel end
 IsInRaid = function() return inRaid end
 UnitInRaid = function() return 2 end
 GetNumSubgroupMembers = function() return 2 end
@@ -162,7 +167,7 @@ assert(loadfile(root .. "Idioma.lua"))("MovimientoPorClic", addon)
 for _, key in ipairs(languages) do
     assert(loadfile(root .. "Idiomas/" .. key .. ".lua"))("MovimientoPorClic", addon)
 end
-for _, name in ipairs({"Medidores.lua", "BarrasEnemigas.lua", "Remate.lua", "Efectos.lua"}) do
+for _, name in ipairs({"Medidores.lua", "Marcos.lua", "BarrasEnemigas.lua", "Remate.lua", "Efectos.lua"}) do
     assert(loadfile(root .. name))("MovimientoPorClic", addon)
 end
 addon.InitializeLanguage()
@@ -178,6 +183,24 @@ for _, frame in ipairs(objects) do if frame.parent == base and frame.health then
 assert(enemy.shown and native.alpha == 0 and CVars.nameplateShowEnemies == "1")
 assert(enemy.health.bar.value == 700 and enemy.power.shown and enemy.power.bar.value == 50)
 assert(not enemy.healthText.shown)
+assert(addon.ReadFrameStyle() == "classic" and enemy.rim.shown and enemy.rim.texture.texture:find("MarcoClasico"))
+assert(enemy.levelText.text == 21 and enemy.medal.shown and badge.alpha == 0, "The frame replaces WoW's level")
+assert(enemy.point[1] == "TOP" and enemy.point[2] == base.UnitFrame.name, "Framed bars go under the name")
+enemyLevel = -1
+MovimientoPorClicDB.barFrame = "steel"
+addon.RefreshBars()
+assert(enemy.rim.texture.texture:find("MarcoAcero") and enemy.levelText.text == "??" and not enemy.medal.shown)
+MovimientoPorClicDB.barFrame = "minimal"
+addon.RefreshBars()
+assert(enemy.rim.texture.texture:find("MarcoMinimalista") and enemy.healthText.point[1] == "RIGHT")
+MovimientoPorClicDB.barFrame = "flat"
+addon.RefreshBars()
+assert(not enemy.rim.shown and not enemy.levelText.shown and not enemy.medal.shown and badge.alpha == 1)
+assert(enemy.point[1] == "BOTTOM" and enemy.healthText.point[1] == "CENTER", "No frame keeps the old look")
+MovimientoPorClicDB.barFrame, enemyLevel = "removed style", 21
+assert(addon.ReadFrameStyle() == "classic")
+MovimientoPorClicDB.barFrame = nil
+addon.RefreshBars()
 for _, mode in ipairs({"numero", "porcentaje", "ambos", "off"}) do
     MovimientoPorClicDB.enemyHealthText = mode
     addon.RefreshBars()
@@ -191,7 +214,7 @@ engaged = true
 driver:OnEvent("PLAYER_REGEN_DISABLED")
 assert(enemy.shown)
 driver:OnEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
-assert(not enemy.shown and native.alpha == 1)
+assert(not enemy.shown and native.alpha == 1 and badge.alpha == 1)
 addon.BarsCommand("off")
 assert(CVars.nameplateShowEnemies == "0")
 
@@ -207,6 +230,7 @@ MovimientoPorClicDB.barsGroup = true
 addon.RefreshBars()
 local rows = visibleRows()
 assert(rows.party1.power.shown and rows.party1.power.bar.color[1] == 1)
+assert(rows.party1.rim.shown and rows.party1.levelText.shown)
 assert(not rows.party2.power.shown and not rows.player)
 assert(rows.party1.healthText.text == "444  ·  50%")
 MovimientoPorClicDB.barsPlayer = true
@@ -246,6 +270,7 @@ tokens.player[1] = 200
 MovimientoPorClicDB.barsPlayer, MovimientoPorClicDB.barsPlayerPower = true, true
 addon.RefreshBars()
 local arcs = visibleRows().player
+assert(not arcs.rim, "The arcs have no frame")
 assert(arcs.health.side == "Izquierdo" and arcs.health.warning.alpha == 1, "Low health must warn")
 local clock, savedTime = 0, GetTime
 GetTime = function() return clock end
@@ -429,6 +454,14 @@ MovimientoPorClicDB.targetEffects = nil
 local threat, grouped = 3, false
 local plainThreat = UnitThreatSituation
 UnitThreatSituation = function() return threat end
+IsInGroup = function() return true end
+addon.RefreshBars()
+assert(not enemy.health.threat and enemy.rim.texture.tint[2] == 0.15, "Threat tints the frame")
+threat = 0
+addon.RefreshBars()
+assert(enemy.rim.texture.tint[2] == 1)
+threat = 3
+MovimientoPorClicDB.barFrame = "flat"
 IsInGroup = function() return grouped end
 addon.RefreshBars()
 assert(not enemy.health.threat, "Alone, the enemy always attacks the player")

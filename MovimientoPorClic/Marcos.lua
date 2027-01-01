@@ -1,0 +1,129 @@
+local _, addon = ...
+local Public = addon.Public
+local media = "Interface\\AddOns\\MovimientoPorClic\\"
+local white = "Interface\\Buttons\\WHITE8X8"
+
+-- Frames around the flat bars. x, y: how far the art passes the bars; sliceX, sliceY: its fixed ends, in
+-- texels (two per unit). Both repeat frames() in assets/generar_texturas.py. plate, row: height of the
+-- health bar. level: from the end of the bars to the centre of the level. effects: to the icons in a list.
+local styles = {
+    classic = {texture = "MarcoClasico", x = 5, y = 5, sliceX = 20, sliceY = 20, plate = 14, row = 22,
+        level = 8, effects = 24, medal = true, fill = media .. "Relleno"},
+    steel = {texture = "MarcoAcero", x = 12, y = 5, sliceX = 26, sliceY = 0, plate = 14, row = 22,
+        level = 22, effects = 34, fill = media .. "Relleno"},
+    minimal = {texture = "MarcoMinimalista", x = 2.5, y = 2.5, sliceX = 12, sliceY = 12, plate = 8, row = 10,
+        level = 14, effects = 26, outside = true, fill = media .. "Relleno"},
+    flat = {plate = 14, row = 22, effects = 5, fill = white},
+}
+
+function addon.ReadFrameStyle()
+    local key = MovimientoPorClicDB.barFrame
+    return styles[key] and key or "classic"
+end
+
+function addon.FrameStyle()
+    return styles[addon.ReadFrameStyle()]
+end
+
+-- Above a nameplate bar and its name; beside a list row, where the row above would cover it.
+function addon.PlaceEffects(frame)
+    local icon, style = frame.effects and frame.effects[1], addon.FrameStyle()
+    if not icon then return end
+    icon:ClearAllPoints()
+    if frame.listRow then
+        icon:SetPoint("LEFT", frame.health, "RIGHT", style.effects, 0)
+    else
+        icon:SetPoint("BOTTOMLEFT", frame.health, "TOPLEFT", 0, style.texture and 22 or 5)
+    end
+end
+
+local function CreateRim(frame)
+    local rim = CreateFrame("Frame", nil, frame)
+    rim:SetScale(0.5)
+    rim:SetFrameLevel(frame.health:GetFrameLevel() + 3)
+    rim.texture = rim:CreateTexture(nil, "ARTWORK")
+    rim.texture:SetAllPoints()
+    frame.rim, frame.health.rim = rim, rim
+    frame.medal = frame.health.top:CreateTexture(nil, "ARTWORK")
+    frame.medal:SetTexture(media .. "Medallon")
+    frame.medal:SetSize(26, 26)
+    frame.levelText = frame.health.top:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    frame.medal:SetPoint("CENTER", frame.levelText)
+end
+
+local function PlaceTexts(frame, style)
+    local text, name = frame.healthText, frame.listRow and frame.name
+    text:ClearAllPoints()
+    if name then
+        name:ClearAllPoints()
+        if style.outside then
+            name:SetPoint("BOTTOMLEFT", frame.health, "TOPLEFT", 0, 3)
+            name:SetPoint("BOTTOMRIGHT", frame.health, "TOPRIGHT", -86, 3)
+            text:SetPoint("BOTTOMRIGHT", frame.health, "TOPRIGHT", 0, 3)
+        else
+            name:SetPoint("LEFT", frame.health, "LEFT", 5, 0)
+            name:SetPoint("RIGHT", frame.health, "RIGHT", -86, 0)
+            text:SetPoint("RIGHT", frame.health, "RIGHT", -5, 0)
+        end
+    elseif style.outside then
+        text:SetPoint("RIGHT", frame.health, "LEFT", -6, 0)
+    else
+        text:SetPoint("CENTER", frame.health)
+    end
+end
+
+local function Restyle(frame, style)
+    local height = frame.listRow and style.row or style.plate
+    for _, meter in ipairs({frame.health, frame.power}) do meter.fill:SetTexture(style.fill) end
+    frame.health:SetHeight(height)
+    frame.health.flare:SetSize(math.max(12, height * 1.5), math.max(12, height * 1.5))
+    if frame.listRow then
+        frame.health:ClearAllPoints()
+        frame.health:SetPoint("BOTTOM", 0, 5)
+    end
+    PlaceTexts(frame, style)
+    if style.texture then
+        if not frame.rim then CreateRim(frame) end
+        frame.rim.texture:SetTexture(media .. style.texture)
+        frame.rim.texture:SetTextureSliceMargins(style.sliceX, style.sliceY, style.sliceX, style.sliceY)
+    end
+    if frame.rim then frame.rim:SetShown(style.texture ~= nil) end
+    addon.PlaceEffects(frame)
+end
+
+local function UpdateLevel(frame, unit, style)
+    local level = style.texture and unit ~= "player" and Public(UnitLevel(unit))
+    local known = type(level) == "number"
+    frame.levelText:SetShown(known)
+    frame.medal:SetShown(known and style.medal == true)
+    if not known then return end
+    frame.levelText:SetText(level > 0 and level or "??")
+    local color = level > 0 and GetCreatureDifficultyColor and GetCreatureDifficultyColor(level)
+    if level <= 0 then
+        frame.levelText:SetTextColor(1, 0.1, 0.1)
+    else
+        frame.levelText:SetTextColor(color and color.r or 1, color and color.g or 0.82, color and color.b or 0)
+    end
+end
+
+-- Draws the chosen frame around a unit's bars. The arcs have their own shape and keep it.
+function addon.UpdateFrame(frame, unit, showPower)
+    if frame.health.side then return end
+    local style = addon.FrameStyle()
+    local restyled = frame.frameStyle ~= style
+    if restyled then
+        Restyle(frame, style)
+        frame.frameStyle = style
+    end
+    if not frame.rim then return end
+    if style.texture and (restyled or frame.framedPower ~= showPower) then
+        frame.framedPower = showPower
+        local last = showPower and frame.power or frame.health
+        frame.rim:ClearAllPoints()
+        frame.rim:SetPoint("TOPLEFT", frame.health, "TOPLEFT", -style.x * 2, style.y * 2)
+        frame.rim:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", style.x * 2, -style.y * 2)
+        frame.levelText:ClearAllPoints()
+        frame.levelText:SetPoint("CENTER", frame.health, "RIGHT", style.level, showPower and -2.5 or 0)
+    end
+    UpdateLevel(frame, unit, style)
+end
