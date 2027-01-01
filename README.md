@@ -26,7 +26,7 @@
 <div align="center">
 <table>
 <tr>
-<td align="center"><img src="assets/capturas/barras-arcos.png" alt="Health and resource arcs beside the character" width="420"><br><b>🟢🟡 Health and resource arcs</b></td>
+<td align="center"><img src="assets/capturas/barras-arcos.png" alt="Health and resource arcs beside the character" width="420"><br><b>🟢🔵 Health and resource arcs</b></td>
 <td align="center"><img src="assets/capturas/flecha-mision.png" alt="Quest arrow with distance and progress" width="300"><br><b>🏹 Quest arrow</b></td>
 </tr>
 </table>

@@ -26,7 +26,7 @@
 <div align="center">
 <table>
 <tr>
-<td align="center"><img src="assets/capturas/barras-arcos.png" alt="Arcos de vida y recurso junto al personaje" width="420"><br><b>🟢🟡 Arcos de vida y recurso</b></td>
+<td align="center"><img src="assets/capturas/barras-arcos.png" alt="Arcos de vida y recurso junto al personaje" width="420"><br><b>🟢🔵 Arcos de vida y recurso</b></td>
 <td align="center"><img src="assets/capturas/flecha-mision.png" alt="Flecha de misión con distancia y progreso" width="300"><br><b>🏹 Flecha de misión</b></td>
 </tr>
 </table>
