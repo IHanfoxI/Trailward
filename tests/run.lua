@@ -379,18 +379,18 @@ end
 tokens.nameplate1[1] = 700
 addon.BarsCommand("siempre")
 local kill = enemy.health.kill
-assert(kill and kill.shown and kill.value == 431 and kill.color[4] == 0.16, "Fire Blast must mark its lowest damage")
+assert(kill and kill.shown and kill.value == 470 and kill.color[4] == 0.16, "Fire Blast must mark the middle of its range")
 tokens.nameplate1[1] = 400
 addon.RefreshBars()
 assert(kill.color[4] == 0.45, "The band must brighten when one cast kills")
 tokens.nameplate1[1] = 700
-addon.RecordKillHit("Fire Blast", 200)
+descriptions[8412] = "Blasts the enemy for 200 to 240 Fire damage."
 addon.RefreshBars()
-assert(kill.value == 200 and kill.ticks[2].shown and not kill.ticks[3], "One mark for each further cast")
-assert(kill.ticks[1].point[4] == 1400 * 2 * 200 / 1000)
+assert(kill.value == 220 and kill.ticks[2].shown and not kill.ticks[3], "One mark for each further cast")
+assert(kill.ticks[1].point[4] == 1400 * 2 * 220 / 1000)
 secret[700], secret[1000] = true, true
 addon.RefreshBars()
-assert(kill.shown and kill.value == 200 and kill.color[4] == 0.16 and kill.alpha == 1 and not kill.ticks[1].shown,
+assert(kill.shown and kill.value == 220 and kill.color[4] == 0.16 and kill.alpha == 1 and not kill.ticks[1].shown,
     "Protected health keeps the band but not the marks")
 secret = {}
 class = "ROGUE"
@@ -398,17 +398,91 @@ addon.RefreshBars()
 assert(not kill.shown, "Without combo points there is nothing to mark")
 comboPoints = 2
 addon.RefreshBars()
-assert(kill.shown and kill.value == 430 and not kill.ticks[1].shown)
+assert(kill.shown and kill.value == 485 and not kill.ticks[1].shown)
 class = "PALADIN"
 addon.RefreshBars()
-assert(not kill.shown, "Judgement has no tooltip damage until it is learned")
-addon.RecordKillHit("Judgement of Righteousness", 300)
-addon.RecordKillHit("Judgement of Righteousness", 280)
+assert(not kill.shown, "Without a seal there is nothing to judge")
+-- Judgement does what the active seal's tooltip says.
+spellNames[1311649], spellNames[20163], spellNames[21082] = "Seal of Fury", "Seal of Fury", "Seal of the Crusader"
+knownRanks["Seal of Fury"], knownRanks["Seal of the Crusader"] = 20163, 21082
+descriptions[20163] = "Holy fury for 30 sec.\r\n\r\nUnleashing this Seal's energy causes 72 to 77 Holy damage."
+local buff = {name = "Seal of Fury", spellId = 20163}
+C_UnitAuras = {GetAuraDataByIndex = function(_, index) return index == 1 and buff or nil end}
 addon.RefreshBars()
-assert(kill.shown and kill.value == 280)
-addon.RecordKillHit("Judgement of Command", 500)
+assert(kill.shown and kill.value == 74, "Judgement takes the middle of the seal's range")
+-- In combat the buffs may be hidden, so the seals cast are remembered.
+local function cast(id)
+    for _, frame in ipairs(objects) do
+        if frame.registered.UNIT_SPELLCAST_SUCCEEDED then frame:OnEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", id) end
+    end
+end
+lockedDown = true
+cast(21082)
 addon.RefreshBars()
-assert(kill.value == 500, "Another seal starts over")
+assert(not kill.shown, "The Crusader seal judges for no damage")
+cast(20163)
+addon.RefreshBars()
+assert(kill.shown and kill.value == 74)
+-- Hits are hidden, so what Judgement really does comes from the damage meter after each fight.
+local function fightEnds()
+    for _, frame in ipairs(objects) do
+        if frame.registered.UNIT_SPELLCAST_SUCCEEDED then frame:OnEvent("PLAYER_REGEN_ENABLED") end
+    end
+end
+local plainTimer, plainEnum = C_Timer, Enum
+C_Timer = {After = function(_, callback) callback() end}
+Enum = {DamageMeterSessionType = {Current = 1}, DamageMeterType = {DamageDone = 0}}
+UnitGUID = UnitGUID or function() return "Player-1" end
+local dealt = 283
+C_DamageMeter = {GetCombatSessionSourceFromType = function()
+    return {combatSpells = {{spellID = 20183, totalAmount = dealt}, {spellID = 6603, totalAmount = 537}}}
+end}
+spellNames[20183], knownRanks["Judgement of Fury"] = "Judgement of Fury", 20183
+lockedDown = false
+cast(20271)
+cast(20271)
+fightEnds()
+addon.RefreshBars()
+assert(kill.value == 141, "Damage over casts is what one Judgement does")
+dealt = 900
+lockedDown = true
+cast(20271)
+fightEnds()
+addon.RefreshBars()
+assert(kill.value == 141, "Numbers hidden by a new fight teach nothing")
+lockedDown = false
+fightEnds()
+addon.RefreshBars()
+assert(kill.value == 141, "A fight without Judgements teaches nothing")
+-- Every class learns the same way. A finisher is priced before the cast spends its combo points.
+class, comboPoints, spellNames[2098] = "ROGUE", 2, "Eviscerate"
+C_DamageMeter = {GetCombatSessionSourceFromType = function()
+    return {combatSpells = {{spellID = 2098, totalAmount = 970}}}
+end}
+local function spellEvent(event, ...)
+    for _, frame in ipairs(objects) do
+        if frame.registered.UNIT_SPELLCAST_SENT then frame:OnEvent(event, "player", ...) end
+    end
+end
+spellEvent("UNIT_SPELLCAST_SENT", "Target", "guid-1", 2098)
+comboPoints = 0
+spellEvent("UNIT_SPELLCAST_SUCCEEDED", "guid-1", 2098)
+fightEnds()
+comboPoints = 2
+addon.RefreshBars()
+assert(kill.value == 970, "Twice what the tooltip said, so twice from now on")
+comboPoints = 1
+addon.RefreshBars()
+assert(kill.value == 600, "The correction applies to any number of combo points")
+addon.ResetKillLearning()
+assert(kill.value == 300, "Forgetting goes back to the tooltip")
+class = "PALADIN"
+MovimientoPorClicDB.killRatios = nil
+C_Timer, Enum, C_DamageMeter = plainTimer, plainEnum, nil
+lockedDown, buff = false, nil
+addon.RefreshBars()
+assert(not kill.shown, "No seal, nothing to judge")
+C_UnitAuras = nil
 class = "WARRIOR"
 spellNames[78], spellNames[5308] = "Heroic Strike", "Execute"
 knownRanks["Heroic Strike"] = 78
@@ -426,15 +500,12 @@ assert(kill.value == 185 and not kill.ticks[1].shown, "Execute adds the damage o
 tokens.player[3] = 65
 addon.RefreshBars()
 assert(kill.value == 200, "Execute only kills below 20%")
-addon.RecordKillHit("Execute", 40)
-addon.RefreshBars()
-assert(kill.value == 200, "Execute hits vary with rage, so they are not learned")
 class = "DRUID"
 spellNames[22568], spellNames[5176] = "Ferocious Bite", "Wrath"
 knownRanks["Ferocious Bite"], knownRanks.Wrath = 22568, 5176
 descriptions[5176] = "Causes 13 to 16 Nature damage to the target."
 addon.RefreshBars()
-assert(kill.value == 13, "Druids out of cat form use Wrath")
+assert(kill.value == 14, "Druids out of cat form use Wrath")
 local plainPowerType = UnitPowerType
 UnitPowerType = function() return 3, "ENERGY" end
 comboPoints = 0
@@ -1013,6 +1084,29 @@ for _, step in ipairs({{15, false}, {80, true}}) do
     assert(mark.shown == step[2], "World arrow with the anchor at " .. step[1])
 end
 C_Navigation.GetDistance = nil
+-- A ghost is led to the body, even with the quest arrow off, until it lives again.
+local ghost, wasArrow = true, MovimientoPorClicDB.questArrow
+UnitIsGhost = function() return ghost end
+C_DeathInfo = {GetCorpseMapPosition = function() return point(0.60, 0.20) end}
+MovimientoPorClicDB.questArrow = false
+addon.RefreshArrow()
+local body
+for _, object in ipairs(objects) do
+    if type(object.text) == "string" and object.text:find("Your body", 1, true) then body = object end
+end
+assert(body and body.parent.shown and not mark.shown, "The arrow leads back to the body, with WoW's own marker")
+MovimientoPorClicDB.corpseArrow = false
+addon.RefreshArrow()
+assert(not body.parent.shown, "The corpse arrow can be turned off")
+MovimientoPorClicDB.corpseArrow = nil
+addon.RefreshArrow()
+assert(body.parent.shown)
+ghost = false
+addon.RefreshArrow()
+assert(not body.parent.shown, "Alive again, the quest arrow setting rules")
+MovimientoPorClicDB.questArrow = wasArrow
+UnitIsGhost, C_DeathInfo = nil, nil
+addon.RefreshArrow()
 -- Inside a quest area nothing points anywhere.
 local function shows(text)
     for _, object in ipairs(objects) do

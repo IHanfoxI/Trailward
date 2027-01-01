@@ -334,6 +334,12 @@ local function BuildNavigation()
     Toggle(page, L("Show the horizontal compass"), "questCompass", addon.RefreshArrow)
     Stepper(page, L("Compass size"), "questCompassSize", size, read, addon.ApplyNavigationSizes, "%")
     Toggle(page, L("Use yards and miles"), "imperialDistance", addon.RefreshArrow)
+    Choice(page, L("Arrow back to your body when you die"),
+        function() return MovimientoPorClicDB.corpseArrow ~= false end,
+        function(value)
+            MovimientoPorClicDB.corpseArrow = value
+            addon.RefreshArrow()
+        end)
     Choice(page, L("Quest experience on the XP bar"),
         function() return MovimientoPorClicDB.questExperience ~= false end,
         function(value)
@@ -474,6 +480,7 @@ local function BuildEnemyBars()
             MovimientoPorClicDB.killHint = value
             addon.RefreshBars()
         end)
+    ButtonRow(page, {L("Forget learned damage"), function() addon.ResetKillLearning() end})
     Choice(page, L("Show my effects on my target"),
         function() return MovimientoPorClicDB.targetEffects ~= false end,
         function(value)

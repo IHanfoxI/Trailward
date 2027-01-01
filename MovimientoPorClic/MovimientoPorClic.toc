@@ -4,7 +4,7 @@
 ## Notes: Movement, loot, bags, and quest navigation for WoW Forever. Type /trailward.
 ## Notes-esES: Movimiento, botín, mochila y misiones para WoW Forever. Escribe /trailward.
 ## Notes-esMX: Movimiento, botín, mochila y misiones para WoW Forever. Escribe /trailward.
-## Version: 2.4.1
+## Version: 2.4.2
 ## SavedVariables: MovimientoPorClicDB
 ## SavedVariablesPerCharacter: MovimientoPorClicCharDB
 ## IconTexture: Interface\AddOns\MovimientoPorClic\Flecha

@@ -285,7 +285,22 @@ function addon.SetAutoWorldArrow(enabled)
     addon.RefreshArrow()
 end
 
+-- A ghost has one place to go.
+local function SeeksCorpse()
+    local db = MovimientoPorClicDB
+    return db and db.corpseArrow ~= false and UnitIsGhost and UnitIsGhost("player")
+        and C_DeathInfo and C_DeathInfo.GetCorpseMapPosition and true
+end
+
 local function PickDestination(map, x, y)
+    if SeeksCorpse() then
+        -- shortcut: nothing to point at when the body lies on another zone's map.
+        local spot = C_DeathInfo.GetCorpseMapPosition(map)
+        if not spot then return end
+        local cx, cy = spot:GetXY()
+        if IsCoordinate(cx) and IsCoordinate(cy) then return cx, cy, L("Your body"), nil, true end
+        return
+    end
     local stop, index, total
     if addon.GetRouteStop then stop, index, total = addon.GetRouteStop(map) end
     if stop then
@@ -366,6 +381,8 @@ function addon.ApplyArrowDesign()
 end
 
 local function TracksSelection()
+    -- WoW marks the body in the world by itself.
+    if selected.corpse then return false end
     if selected.questID then return C_SuperTrack.GetSuperTrackedQuestID() == selected.questID end
     return C_SuperTrack.IsSuperTrackingUserWaypoint()
 end
@@ -423,7 +440,8 @@ local function DrawNavigation()
         return
     end
     local facing = GetPlayerFacing()
-    if not db or not (db.questArrow or db.questCompass or db.questWorldMarker) or not PublicNumber(facing) then
+    if not db or not (db.questArrow or db.questCompass or db.questWorldMarker or SeeksCorpse())
+        or not PublicNumber(facing) then
         arrow:Hide()
         addon.DrawCompass(nil)
         DrawWorldMarker(db, false)
@@ -437,7 +455,7 @@ local function DrawNavigation()
         if IsCoordinate(x) and IsCoordinate(y) then
             local now = GetTime()
             if now >= nextSearch or map ~= selected.map then
-                selected.x, selected.y, selected.title, selected.questID = PickDestination(map, x, y)
+                selected.x, selected.y, selected.title, selected.questID, selected.corpse = PickDestination(map, x, y)
                 selected.progress = QuestProgress(selected.questID)
                 selected.map = map
                 nextSearch = now + 0.7
@@ -453,7 +471,7 @@ local function DrawNavigation()
                 local inArea = selected.questID and C_Minimap and C_Minimap.IsInsideQuestBlob
                     and not C_QuestLog.ReadyForTurnIn(selected.questID)
                     and C_Minimap.IsInsideQuestBlob(selected.questID)
-                if db.questWorldMarker then
+                if db.questWorldMarker and not selected.corpse then
                     local target = ("%d:%d:%.4f:%.4f"):format(map, selected.questID or 0, selected.x, selected.y)
                     -- WoW's anchor swings wildly up close, so the world arrow leaves well before "Here".
                     -- It comes back a bit farther out, so that it does not blink at the edge.
@@ -485,7 +503,8 @@ local function DrawNavigation()
     else
         addon.DrawCompass(nil)
     end
-    if not db.questArrow or not questText then arrow:Hide(); return end
+    -- The way back to the body has its own option, so it shows even with the quest arrow off.
+    if not (db.questArrow or selected.corpse) or not questText then arrow:Hide(); return end
     pointer:SetShown(bearing ~= nil)
     choose:Show()
     if bearing ~= nil then pointer:SetRotation(bearing) end
@@ -497,7 +516,7 @@ end
 local ticker, elapsed = CreateFrame("Frame"), 0
 ticker:SetScript("OnUpdate", function(_, delta)
     local db = MovimientoPorClicDB
-    if editing or not db or not (db.questArrow or db.questCompass or db.questWorldMarker) then return end
+    if editing or not db or not (db.questArrow or db.questCompass or db.questWorldMarker or SeeksCorpse()) then return end
     elapsed = elapsed + delta
     if elapsed < 0.1 then return end
     elapsed = 0
@@ -619,4 +638,7 @@ end
 ticker:RegisterEvent("PLAYER_ENTERING_WORLD")
 ticker:RegisterEvent("SUPER_TRACKING_CHANGED")
 ticker:RegisterEvent("QUEST_LOG_UPDATE")
+-- Releasing the spirit and coming back to life.
+ticker:RegisterEvent("PLAYER_ALIVE")
+ticker:RegisterEvent("PLAYER_UNGHOST")
 ticker:SetScript("OnEvent", addon.RefreshArrow)
